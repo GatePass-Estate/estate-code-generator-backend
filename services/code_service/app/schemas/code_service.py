@@ -5,6 +5,7 @@ from pydantic import (
     UUID4,
     BaseModel,
     ConfigDict,
+    EmailStr,
     Field,
     field_serializer,
 )
@@ -144,6 +145,10 @@ class VisitorData(BaseModel):
         ...,
         description="Gender: male, female, prefer_not_to_say",
     )
+    is_subordinate: bool = Field(
+        default=False,
+        description=("Whether this visitor is a subordinate (internal guest)"),
+    )
 
     model_config = model_config
 
@@ -187,6 +192,18 @@ class CreateRequestVisitor(VisitorData):
     validity_window: ValidityWindow | None = Field(
         default=None,
         description="Optional daily validity window (time-of-day only)",
+    )
+    additional_note: str | None = Field(
+        default=None,
+        description="Optional note for security (e.g. 'technician leaving with wires')",
+    )
+    guest_email: EmailStr | None = Field(
+        default=None,
+        description="Guest email address for sending the access code",
+    )
+    send_code_to_email: bool = Field(
+        default=False,
+        description="Whether to email the access code to the guest",
     )
 
 
@@ -238,6 +255,10 @@ class GetResponseVisitor(VisitorData):
     )
     household_name: str | None = Field(
         default=None, description="Display name of the resident's household"
+    )
+    additional_note: str | None = Field(
+        default=None,
+        description="Optional note from the resident about this visit",
     )
     prediction_result_id: UUID4 | None = Field(
         default=None,

@@ -11,7 +11,7 @@ python = "^3.11"
 gatepass-docs = {path = "../../shared/gatepass_docs", develop = true}
 fastapi = "^0.138.0"
 uvicorn = {extras = ["standard"], version = "^0.32.0"}
-pydantic = "^2.9.2"
+pydantic = {extras = ["email"], version = "^2.9.2"}
 sqlalchemy = "^2.0.36"
 alembic = "^1.13.3"
 asyncpg = "^0.30.0"

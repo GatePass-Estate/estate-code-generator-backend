@@ -153,6 +153,14 @@ class VisitorData(BaseModel):
         default=None,
         description="Optional daily validity window (time-of-day only)",
     )
+    additional_note: str | None = Field(
+        default=None,
+        description="Optional note for security (e.g. 'technician leaving with wires')",
+    )
+    is_subordinate: bool = Field(
+        default=False,
+        description=("Whether this visitor is a subordinate (internal guest)"),
+    )
 
     model_config = model_config
 
