@@ -8,6 +8,7 @@ from sqlalchemy.exc import NoResultFound, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import DatabaseError, NotFoundError, ValidationError
+from app.models import EstateSettings as EstateSettingsModel
 from app.models import Estates as EstatesModel
 from app.models import Sessions as TableModel
 from app.models import UserDocuments as UserDocumentsModel
@@ -536,6 +537,18 @@ class SessionsRepository:
                     )
                 )
             )
+            # Check estate-level KYC requirement
+            require_kyc = True
+            if user.estate_id is not None:
+                es_row = await self.session.scalar(
+                    select(EstateSettingsModel.require_kyc).where(
+                        EstateSettingsModel.estate_id == user.estate_id,
+                        EstateSettingsModel.is_deleted == False,  # noqa E712
+                    )
+                )
+                if es_row is not None:
+                    require_kyc = es_row
+
             return ValidateSessionResponse(
                 session_id=session.id,
                 expires_at=session.expires_at,
@@ -547,6 +560,7 @@ class SessionsRepository:
                 role=user.role,
                 estate_id=user.estate_id,
                 id_verified=id_verified,
+                require_kyc=require_kyc,
             )
         except NotFoundError:
             raise
