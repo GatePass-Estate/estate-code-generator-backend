@@ -127,6 +127,7 @@ async def my_history_by_code(
 async def estate_history(
     from_date: datetime | None = None,
     to_date: datetime | None = None,
+    is_subordinate: bool | None = None,
     page: int = 1,
     limit: int = 20,
     service: Service = Depends(get_service),
@@ -143,6 +144,7 @@ async def estate_history(
             requester=current_user,
             from_date=from_date,
             to_date=to_date,
+            is_subordinate=is_subordinate,
             page=page,
             limit=limit,
             auth_token=auth_token,

@@ -2,15 +2,22 @@ import logging
 from typing import Optional
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
+from fastapi.responses import StreamingResponse
 
 from app.core.config import settings
 from app.libs.http_handler import AsyncHttpHandler, get_http_handler
 from app.libs.notify import fire_notify
-from gatepass_rbac import check_permission, require_roles
+from gatepass_rbac import (
+    check_permission,
+    require_roles,
+)
 from app.repositories.admin_management import AdminRepository
 from app.repositories.estate import EstateRepository
+from app.repositories.estate_settings import EstateSettingsRepository
 from app.repositories.schedule import ScheduleRepository as ScheduleRepo
 from app.repositories.user import UserRepository
+from app.repositories.user_documents import UserDocumentsRepository
+from app.schemas.admin_view import ListAdminViewResponse
 from app.schemas.estate import (
     DeactivateEstateRequest,
     DeleteEstateResponse,
@@ -24,6 +31,10 @@ from app.schemas.estate import (
     SearchEstateRequest,
     UpdateEstateRequest,
     UpdateEstateResponse,
+)
+from app.schemas.estate_settings import (
+    GetEstateSettingsResponse,
+    UpdateEstateSettingsRequest,
 )
 from app.services.admin_management import AdminManagementService
 from app.services.auth import get_current_user
@@ -45,6 +56,8 @@ def get_estate_service(
     return EstateService(
         estate_repository=EstateRepository(ahttp_client),
         user_repository=UserRepository(ahttp_client),
+        estate_settings_repository=EstateSettingsRepository(ahttp_client),
+        user_documents_repository=UserDocumentsRepository(ahttp_client),
     )
 
 
@@ -96,6 +109,18 @@ async def register_estate(
             logger.exception(
                 "provision-access call failed for estate_id=%s — "
                 "estate registration succeeded; fallback entitlements apply",
+                estate_id,
+            )
+
+        # Best-effort: provision default estate settings (require_kyc=true).
+        try:
+            settings_repo = EstateSettingsRepository(ahttp_client)
+            await settings_repo.create(estate_id)
+        except Exception:
+            logger.exception(
+                "estate_settings provision failed for estate_id=%s — "
+                "estate registration succeeded; settings will be created "
+                "on first access",
                 estate_id,
             )
 
@@ -454,6 +479,147 @@ async def cancel_estate_deactivation(
         "success": True,
         "message": "Scheduled estate deactivation cancelled.",
     }
+
+
+@router.get(
+    "/settings",
+    response_model=GetEstateSettingsResponse,
+    status_code=200,
+    description="Get estate feature settings (any estate member)",
+)
+async def get_estate_settings(
+    estate_id: Optional[str] = Query(
+        None,
+        description=(
+            "Estate ID (root only; "
+            "non-root users default to their own estate)"
+        ),
+    ),
+    service: EstateService = Depends(get_estate_service),
+    current_user: dict = Depends(get_current_user),
+):
+    """Return the estate's feature-flag settings."""
+    if current_user["role"] == "root":
+        if not estate_id:
+            raise HTTPException(
+                status_code=400,
+                detail="estate_id is required for root users.",
+            )
+    else:
+        estate_id = current_user["estate_id"]
+        if not estate_id:
+            raise HTTPException(
+                status_code=400,
+                detail="You are not associated with an estate.",
+            )
+    return await service.get_estate_settings(estate_id)
+
+
+@router.patch(
+    "/settings",
+    response_model=GetEstateSettingsResponse,
+    status_code=200,
+    description=("Update estate feature settings (primary_admin or root)"),
+)
+async def update_estate_settings(
+    request: UpdateEstateSettingsRequest,
+    estate_id: Optional[str] = Query(
+        None,
+        description=(
+            "Estate ID (root only; "
+            "non-root users default to their own estate)"
+        ),
+    ),
+    service: EstateService = Depends(get_estate_service),
+    current_user: dict = Depends(get_current_user),
+):
+    """Toggle estate feature flags. Only primary_admin or root."""
+    require_roles(
+        current_user["role"],
+        ("primary_admin", "root"),
+        detail="Only the primary admin can change estate settings.",
+    )
+    if current_user["role"] == "root":
+        if not estate_id:
+            raise HTTPException(
+                status_code=400,
+                detail="estate_id is required for root users.",
+            )
+    else:
+        estate_id = current_user["estate_id"]
+        if not estate_id:
+            raise HTTPException(
+                status_code=400,
+                detail="You are not associated with an estate.",
+            )
+    return await service.update_estate_settings(estate_id, request)
+
+
+@router.get(
+    "/admins",
+    response_model=ListAdminViewResponse,
+    status_code=200,
+    description="List estate admins visible to any estate member",
+)
+async def list_estate_admins(
+    estate_id: Optional[str] = Query(
+        None,
+        description=(
+            "Estate ID (root only; "
+            "non-root users default to their own estate)"
+        ),
+    ),
+    page: int = Query(1, ge=1),
+    limit: int = Query(20, ge=1, le=100),
+    service: EstateService = Depends(get_estate_service),
+    current_user: dict = Depends(get_current_user),
+):
+    """Return admins and primary admins of the estate."""
+    if current_user["role"] == "root":
+        if not estate_id:
+            raise HTTPException(
+                status_code=400,
+                detail="estate_id is required for root users.",
+            )
+    else:
+        estate_id = current_user["estate_id"]
+        if not estate_id:
+            raise HTTPException(
+                status_code=400,
+                detail="You are not associated with an estate.",
+            )
+    return await service.list_estate_admins(estate_id, page=page, limit=limit)
+
+
+@router.get(
+    "/admins/{admin_id}/photo",
+    status_code=200,
+    description="View an estate admin's profile photo",
+)
+async def view_admin_photo(
+    admin_id: str,
+    service: EstateService = Depends(get_estate_service),
+    current_user: dict = Depends(get_current_user),
+):
+    """Stream an admin's profile picture. Any estate member."""
+    estate_id = current_user.get("estate_id")
+    if current_user["role"] != "root" and not estate_id:
+        raise HTTPException(
+            status_code=400,
+            detail="You are not associated with an estate.",
+        )
+
+    result = await service.stream_admin_photo(admin_id, estate_id)
+    return StreamingResponse(
+        result["body"],
+        media_type=result["media_type"],
+        headers={
+            "Content-Disposition": (
+                f'inline; filename="{result["filename"]}"'
+            ),
+            "Cache-Control": "private, no-store",
+        },
+    )
 
 
 @router.get("/{estate_id}", response_model=GetEstateResponse)

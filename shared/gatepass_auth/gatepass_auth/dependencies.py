@@ -119,6 +119,7 @@ async def get_current_user_unverified(
             "estate_id": payload.get("estate_id"),
             "session_id": session_id,
             "id_verified": data.get("id_verified", False),
+            "require_kyc": data.get("require_kyc", True),
         }
     except jwt.ExpiredSignatureError:
         raise HTTPException(
@@ -153,6 +154,9 @@ async def get_current_user(
         HTTPException 403: If the user's ID has not been verified.
     """
     if current_user.get("role") in _ID_EXEMPT_ROLES:
+        return current_user
+    # When the estate has disabled KYC, skip ID verification
+    if not current_user.get("require_kyc", True):
         return current_user
     if not current_user.get("id_verified"):
         raise HTTPException(

@@ -239,6 +239,7 @@ async def search(
 async def history_search(
     user_id: UUID4 | None = None,
     estate_id: UUID4 | None = None,
+    security_id: UUID4 | None = None,
     from_date: datetime.datetime | None = None,
     to_date: datetime.datetime | None = None,
     page: int = 1,

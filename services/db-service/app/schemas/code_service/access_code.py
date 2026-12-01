@@ -244,6 +244,10 @@ class HistorySearchRequest(BaseSearchRequest):
     estate_id: UUID4 | None = Field(
         default=None, description="Restrict to a single estate"
     )
+    security_id: UUID4 | None = Field(
+        default=None,
+        description="Restrict to codes validated by this security user",
+    )
 
 
 class HistoryItemResponse(BaseModel):

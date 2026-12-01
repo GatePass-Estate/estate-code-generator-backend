@@ -68,6 +68,17 @@ class VisitorLogService:
         )
         return resolve_estate_log_scope(requester, permissions)
 
+    @staticmethod
+    def _resolve_security_scope(requester: dict) -> str | None:
+        """Return the requester's ID if they are security, else None.
+
+        Security personnel should only see visitor logs where they were
+        the validator (``security_id``). Admins and root see all logs.
+        """
+        if requester.get("role") == "security":
+            return requester["id"]
+        return None
+
     async def _apply_retention(
         self,
         estate_id: str | None,
@@ -209,6 +220,7 @@ class VisitorLogService:
         requester: dict,
         from_date: datetime | None = None,
         to_date: datetime | None = None,
+        is_subordinate: bool | None = None,
         page: int = 1,
         limit: int = 20,
         auth_token: str | None = None,
@@ -222,10 +234,14 @@ class VisitorLogService:
         effective_from = await self._apply_retention(
             estate_scope, from_date, requester, auth_token=auth_token
         )
+        # Security personnel only see logs they validated
+        security_scope = self._resolve_security_scope(requester)
         result = await self.repository.unique_history(
             estate_id=estate_scope,
+            security_id=security_scope,
             from_date=effective_from,
             to_date=to_date,
+            is_subordinate=is_subordinate,
             page=page,
             limit=limit,
         )
@@ -248,9 +264,11 @@ class VisitorLogService:
         effective_from = await self._apply_retention(
             estate_scope, None, requester, auth_token=auth_token
         )
+        security_scope = self._resolve_security_scope(requester)
         result = await self.repository.code_history(
             hashed_code=hashed_code,
             estate_id=estate_scope,
+            security_id=security_scope,
             from_date=effective_from,
             page=page,
             limit=limit,

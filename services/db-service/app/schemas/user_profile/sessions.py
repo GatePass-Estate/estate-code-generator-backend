@@ -191,6 +191,13 @@ class ValidateSessionResponse(BaseModel):
             "True when the user has an active approved ID card document."
         ),
     )
+    require_kyc: bool = Field(
+        True,
+        description=(
+            "Whether the estate requires KYC / ID verification. "
+            "When false, id_verified enforcement is skipped."
+        ),
+    )
 
     @field_serializer("session_id")
     def serialize_session_id(self, value: UUID4) -> str:

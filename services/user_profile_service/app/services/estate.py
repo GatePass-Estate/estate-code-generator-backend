@@ -1,9 +1,14 @@
 from datetime import datetime, timezone
+from typing import Any
 
 from fastapi import HTTPException
 
+from app.libs.document_filenames import stream_filename
 from app.repositories.estate import EstateRepository
+from app.repositories.estate_settings import EstateSettingsRepository
 from app.repositories.user import UserRepository
+from app.repositories.user_documents import UserDocumentsRepository
+from app.schemas.admin_view import AdminViewResponse, ListAdminViewResponse
 from app.schemas.estate import (
     DeleteEstateResponse,
     GetEstateResponse,
@@ -14,31 +19,29 @@ from app.schemas.estate import (
     UpdateEstateRequest,
     UpdateEstateResponse,
 )
-from app.schemas.user import UpdateUserRequest
+from app.schemas.estate_settings import (
+    GetEstateSettingsResponse,
+    UpdateEstateSettingsRequest,
+)
+from app.schemas.user import Role, SearchUserRequest, UpdateUserRequest
 
 
 class EstateService:
     """
     Service layer for handling estate management and related logic.
-
-    Methods:
-        register_estate: Registers a new estate.
-        update_estate: Updates an existing estate.
-        get_estate: Retrieves an estate by ID.
-        delete_estate: Soft deletes an estate.
-        search_estates: Searches estates with filters and pagination.
-        list_estates: Lists all estates with pagination.
-        get_estate_id_from_user_id: Gets estate ID from user ID.
-        validate_admin_access: Validates admin access to estate.
     """
 
     def __init__(
         self,
         estate_repository: EstateRepository,
         user_repository: UserRepository,
+        estate_settings_repository: EstateSettingsRepository | None = None,
+        user_documents_repository: UserDocumentsRepository | None = None,
     ):
         self.estate_repository = estate_repository
         self.user_repository = user_repository
+        self.estate_settings_repository = estate_settings_repository
+        self.user_documents_repository = user_documents_repository
 
     async def register_estate(
         self, request: RegisterEstateRequest
@@ -573,3 +576,171 @@ class EstateService:
                 status_code=404,
                 detail="No scheduled deactivation found for this estate.",
             )
+
+    # ── Admin directory ────────────────────────────────────────────
+
+    async def list_estate_admins(
+        self,
+        estate_id: str,
+        page: int = 1,
+        limit: int = 20,
+    ) -> ListAdminViewResponse:
+        """Return active admins and primary admins for an estate."""
+        result = await self.user_repository.search_users(
+            SearchUserRequest(
+                estate_id=estate_id,
+                roles=[Role.ADMIN, Role.PRIMARY_ADMIN],
+                status=True,
+                page=page,
+                limit=limit,
+            )
+        )
+        items = [
+            AdminViewResponse(
+                id=u.id,
+                first_name=u.first_name,
+                last_name=u.last_name,
+                email=u.email,
+                phone_number=u.phone_number,
+                home_address=u.home_address,
+                role=u.role,
+            )
+            for u in result.items
+        ]
+        return ListAdminViewResponse(
+            total=result.total,
+            page=result.page,
+            limit=result.limit,
+            items=items,
+        )
+
+    async def stream_admin_photo(
+        self,
+        admin_id: str,
+        estate_id: str,
+    ) -> dict[str, Any]:
+        """Stream an admin's profile photo after verifying membership.
+
+        Returns a dict with ``media_type``, ``filename``, and ``body``
+        (async generator) suitable for a ``StreamingResponse``.
+        """
+        if not self.user_documents_repository:
+            raise HTTPException(
+                status_code=500,
+                detail="Document repository not configured.",
+            )
+
+        # Verify target is an admin in the estate
+        result = await self.user_repository.search_users(
+            SearchUserRequest(
+                estate_id=estate_id,
+                roles=[Role.ADMIN, Role.PRIMARY_ADMIN],
+                status=True,
+                limit=100,
+            )
+        )
+        admin_ids = {str(u.id) for u in result.items}
+        if admin_id not in admin_ids:
+            raise HTTPException(
+                status_code=404,
+                detail="Admin not found in this estate.",
+            )
+
+        doc_repo = self.user_documents_repository
+        doc_meta = await doc_repo.get_active_by_user_and_type(
+            admin_id, "profile_picture"
+        )
+        if not doc_meta:
+            raise HTTPException(
+                status_code=404,
+                detail="Admin has no profile photo.",
+            )
+
+        stream = await doc_repo.stream_from_db_service(
+            admin_id, "profile_picture"
+        )
+        db_resp = stream.response
+        filename = stream_filename(
+            content_type=doc_meta.get("content_type")
+            or db_resp.headers.get("content-type", "application/octet-stream"),
+            original_filename=doc_meta.get("original_filename"),
+        )
+
+        async def pipe():
+            try:
+                async for chunk in db_resp.aiter_bytes(chunk_size=64 * 1024):
+                    yield chunk
+            finally:
+                await stream.close()
+
+        return {
+            "media_type": db_resp.headers.get(
+                "content-type", "application/octet-stream"
+            ),
+            "filename": filename,
+            "body": pipe(),
+        }
+
+    # ── Estate settings ────────────────────────────────────────────
+
+    async def get_estate_settings(
+        self, estate_id: str
+    ) -> GetEstateSettingsResponse:
+        """Return the estate's feature-flag settings."""
+        if not self.estate_settings_repository:
+            raise HTTPException(
+                status_code=500,
+                detail="Settings repository not configured.",
+            )
+        row = await self.estate_settings_repository.get_by_estate_id(estate_id)
+        if not row:
+            # Auto-create with defaults
+            created = await self.estate_settings_repository.create(estate_id)
+            return GetEstateSettingsResponse(
+                id=str(created["id"]),
+                estate_id=estate_id,
+                require_kyc=True,
+            )
+        return GetEstateSettingsResponse(
+            id=str(row["id"]),
+            estate_id=str(row["estate_id"]),
+            require_kyc=row["require_kyc"],
+        )
+
+    async def update_estate_settings(
+        self,
+        estate_id: str,
+        request: UpdateEstateSettingsRequest,
+    ) -> GetEstateSettingsResponse:
+        """Toggle estate feature flags."""
+        if not self.estate_settings_repository:
+            raise HTTPException(
+                status_code=500,
+                detail="Settings repository not configured.",
+            )
+        update_data = request.model_dump(exclude_unset=True)
+        if not update_data:
+            raise HTTPException(status_code=400, detail="No fields to update.")
+
+        row = await self.estate_settings_repository.get_by_estate_id(estate_id)
+        if not row:
+            # Auto-create with the requested values
+            created = await self.estate_settings_repository.create(
+                estate_id, **update_data
+            )
+            return GetEstateSettingsResponse(
+                id=str(created["id"]),
+                estate_id=estate_id,
+                require_kyc=update_data.get("require_kyc", True),
+            )
+
+        await self.estate_settings_repository.update(
+            str(row["id"]), update_data
+        )
+        # Merge the update into the existing row for the response
+        merged = {**row, **update_data}
+        return GetEstateSettingsResponse(
+            id=str(row["id"]),
+            estate_id=str(row["estate_id"]),
+            require_kyc=merged["require_kyc"],
+        )
