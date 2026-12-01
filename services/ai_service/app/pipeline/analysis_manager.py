@@ -74,7 +74,7 @@ def history_confidence(*, matched: int, eligible: int) -> float:
 
     Algorithm (Phase 3a finetuning):
 
-    1. **Gate** — if ``matched < SPATIAL_MIN_MATCHED_TO_SCORE`` (default 5),
+    1. **Gate** — if ``matched < SPATIAL_MIN_MATCHED_TO_SCORE`` (default 30),
        return ``0.0`` (scope excluded from weighted ensemble).
     2. **Coverage** — ``matched / eligible`` prior log ids in the scope cohort.
     3. **Fullness** — ``matched / min(eligible, SPATIAL_EXPECTED_REFERENCE_CAP)``

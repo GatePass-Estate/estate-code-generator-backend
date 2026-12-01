@@ -3,7 +3,8 @@ Load visitor/resident log history for spatial anomaly analysis.
 
 Each analysis scope (temporal, visitor, resident, security, estate-wide) gets
 its **own** db-service search with scope-specific filters and a row cap of
-``SPATIAL_SCOPE_HISTORY_LIMIT`` (default 40). This replaced the earlier design
+``SPATIAL_SCOPE_HISTORY_LIMIT`` (default 100; trimmed to
+``SPATIAL_REFERENCE_PRIOR_CAP`` after anomaly filter). This replaced the earlier design
 that fetched one shared 30-day window and sliced it in Python — that approach
 gave every scope the same calendar depth even when a guard or repeat visitor
 needed a longer look-back.
@@ -258,7 +259,7 @@ async def _fetch_scope_records(
     Search semantics:
 
     * ``to_date`` — anchor validation time (inclusive upper bound).
-    * ``limit`` — max rows (``SPATIAL_SCOPE_HISTORY_LIMIT``, default 40).
+    * ``limit`` — max rows (``SPATIAL_SCOPE_HISTORY_LIMIT``, default 100).
     * **No ``from_date``** — db returns the newest ``limit`` rows ending at
       ``to_date``, even if that spans more than 30 calendar days. Thin scopes
       (e.g. one guard's validations) can therefore reach further back than a
@@ -551,7 +552,7 @@ async def load_log_records_for_analysis(
     Load the anchor and fetch **separate** capped history cohorts per scope.
 
     Each scope uses db-service search with scope-specific filters and
-    ``limit=SPATIAL_SCOPE_HISTORY_LIMIT`` (default 40), ending at the anchor
+    ``limit=SPATIAL_SCOPE_HISTORY_LIMIT`` (default 100), ending at the anchor
     time. No shared ``from_date`` window — security and visitor cohorts can
     reach further back independently.
 

@@ -9,6 +9,7 @@ from app.db.session import get_db_session
 from app.schemas.code_service.log_feature_engineering import (
     BatchLookupRequest,
     BatchLookupResponse,
+    BatchStatusLookupResponse,
     UpsertRequest,
     UpsertResponse,
 )
@@ -41,6 +42,29 @@ async def batch_lookup(
         return await service.batch_lookup(request)
     except Exception as e:
         logger.exception("batch_lookup log feature engineering")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Internal server error",
+        ) from e
+
+
+@router.post(
+    "/batch-status-lookup",
+    response_model=BatchStatusLookupResponse,
+    responses={500: {"description": "Internal server error"}},
+    description=(
+        "Return persisted is_anomalous flags for log ids that have "
+        "feature-store rows (includes both true and false)."
+    ),
+)
+async def batch_status_lookup(
+    request: BatchLookupRequest,
+    service: Service = Depends(get_service),
+) -> BatchStatusLookupResponse:
+    try:
+        return await service.batch_status_lookup(request)
+    except Exception as e:
+        logger.exception("batch_status_lookup log feature engineering")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Internal server error",

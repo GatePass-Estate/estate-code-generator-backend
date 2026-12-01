@@ -190,6 +190,63 @@ async def test_temporal_scope_only_focal_clock_features():
     assert feats["night_visit_flag"] == 1.0
 
 
+def test_cap_prior_log_ids_for_lookup():
+    from uuid import uuid4
+
+    from app.domain.log_feature_store import cap_prior_log_ids_for_lookup
+
+    ids = [uuid4() for _ in range(60)]
+    capped = cap_prior_log_ids_for_lookup(ids, 50)
+    assert capped == ids[-50:]
+
+
+def test_trim_log_rows_caps_priors_keeps_focal():
+    from uuid import uuid4
+
+    from app.domain.log_feature_store import trim_log_rows_to_prior_cap
+
+    focal_id = uuid4()
+    focal = {"id": str(focal_id), "visit_time": "2026-04-12T12:00:00+00:00"}
+    rows = [
+        {
+            "id": str(uuid4()),
+            "visit_time": "2026-04-01T10:00:00+00:00",
+        }
+        for _ in range(40)
+    ]
+    rows.append(focal)
+    trimmed = trim_log_rows_to_prior_cap(
+        rows, focal, frozenset(), prior_cap=30
+    )
+    assert len(trimmed) == 31
+    assert trimmed[-1]["id"] == str(focal_id)
+
+
+def test_filter_log_rows_excludes_anomalous_keeps_focal():
+    from uuid import uuid4
+
+    from app.domain.log_feature_store import (
+        filter_log_rows_excluding_anomalous,
+    )
+
+    focal_id = uuid4()
+    bad_id = uuid4()
+    ok_id = uuid4()
+    focal = {"id": str(focal_id)}
+    rows = [
+        {"id": str(ok_id)},
+        {"id": str(bad_id)},
+        {"id": str(focal_id)},
+    ]
+    filtered = filter_log_rows_excluding_anomalous(
+        rows, focal, frozenset({bad_id})
+    )
+    ids = {r["id"] for r in filtered}
+    assert str(bad_id) not in ids
+    assert str(ok_id) in ids
+    assert str(focal_id) in ids
+
+
 def test_historical_vectors_skip_anomalous_rows():
     stored = [
         {

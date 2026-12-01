@@ -53,9 +53,18 @@ from app.core.feature_config import active_feature_set_for_scope  # noqa: E402
 from app.domain.anomaly_types import AnomalyType  # noqa: E402
 from app.domain.log_kind import LogKind  # noqa: E402
 from app.domain.scopes import AnalysisScope  # noqa: E402
+from app.domain.log_feature_store import (  # noqa: E402
+    collect_slice_log_ids,
+    filter_log_rows_excluding_anomalous,
+)
 from app.integrations.db_service_feature_engineering import (  # noqa: E402
+    batch_lookup_anomaly_status,
     batch_lookup_engineered_features,
+    log_kind_from_slices_source,
     upsert_focal_engineered_features,
+)
+from app.integrations.spatial_log_history_depth import (  # noqa: E402
+    trim_log_slices_after_anomaly_filter,
 )
 from app.integrations.db_service_logs import (  # noqa: E402
     history_window_days,
@@ -379,9 +388,27 @@ async def upsert_one_log(
 
     # Step 3 — engineer active features only; validate before persist.
     resolved = resolve_scopes_for_pipeline(pipeline)
+    log_kind = log_kind_from_slices_source(log_slices.source)
+    slice_log_ids = collect_slice_log_ids(log_slices, resolved)
+    anomalous_log_ids = await batch_lookup_anomaly_status(
+        client,
+        settings,
+        log_ids=slice_log_ids,
+        anomaly_type=anomaly_type,
+        log_kind=log_kind,
+    )
+    log_slices = trim_log_slices_after_anomaly_filter(
+        log_slices,
+        anomalous_log_ids,
+        prior_cap=int(settings.SPATIAL_REFERENCE_PRIOR_CAP),
+    )
     focal_features_by_scope: dict[str, dict[str, float]] = {}
     for scope in resolved:
-        scope_rows = log_slices.rows_for_analysis_scope(scope)
+        scope_rows = filter_log_rows_excluding_anomalous(
+            log_slices.rows_for_analysis_scope(scope),
+            focal_record,
+            anomalous_log_ids,
+        )
         feats = await build_feature_vector(pipeline, scope, scope_rows, ctx)
         focal_features_by_scope[scope.value] = feats
 

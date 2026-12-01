@@ -205,9 +205,11 @@ Oldest-first processing builds reference depth for later rows in the same batch.
 |---------|-------|---------|
 | `ENSEMBLE_ANOMALOUS_SCORE_THRESHOLD` | **0.74** | Anomaly decision boundary |
 | `SPATIAL_SEVERITY_HIGH_MIN` | **0.80** | High severity lower bound |
-| `SPATIAL_MIN_MATCHED_TO_SCORE` | **5** | Minimum stored refs before scope contributes |
-| `SPATIAL_EXPECTED_REFERENCE_CAP` | **10** | “Full” reference depth for confidence |
-| `SPATIAL_SCOPE_HISTORY_LIMIT` | **40** | Max log rows fetched per scope search |
+| `SPATIAL_MIN_MATCHED_TO_SCORE` | **30** | Minimum stored refs before scope contributes |
+| `SPATIAL_EXPECTED_REFERENCE_CAP` | **30** | “Full” reference depth for confidence |
+| `SPATIAL_SCOPE_HISTORY_LIMIT` | **100** | Per-scope log fetch from db-service |
+| `SPATIAL_REFERENCE_PRIOR_CAP` | **40** | Priors kept per slice after anomaly filter |
+| `SPATIAL_FEATURE_STORE_BATCH_LOOKUP_LIMIT` | **50** | Max ids per feature-store batch-lookup |
 
 ### Static priors (`app/core/ensemble_config.py`)
 
