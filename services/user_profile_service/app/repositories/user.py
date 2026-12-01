@@ -488,7 +488,7 @@ class UserRepository:
                 f"?email={quote(email, safe='')}&estate_id={estate_id}&status=true"
             )
         else:
-            url = f"{self.users_endpoint}/search?email={quote(email, safe='')}&status=true"
+            url = f"{self.users_endpoint}/search?email={quote(email, safe='')}&roles=root&status=true"
         response = await self.client.async_get(url)
 
         if not response or not response.get("items"):
