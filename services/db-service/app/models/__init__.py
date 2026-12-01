@@ -20,6 +20,10 @@ from app.models.user_profile.broadcasts import Broadcasts
 from app.models.user_profile.estates import Estates
 from app.models.user_profile.guests import Guests
 from app.models.user_profile.estate_settings import EstateSettings
+from app.models.user_profile.registration_links import RegistrationLinks
+from app.models.user_profile.pending_registrations import (
+    PendingRegistrations,
+)
 from app.models.user_profile.household import Household
 from app.models.user_profile.notifications import (
     DeviceTokens,
@@ -70,6 +74,8 @@ __all__ = [
     "RolePermission",
     "AdminManagement",
     "EstateSettings",
+    "RegistrationLinks",
+    "PendingRegistrations",
     "Household",
     "ResidentDepartureLog",
     "Guests",
