@@ -167,7 +167,6 @@ PUSH_TYPES: set[NotificationType] = {
     NotificationType.AI_GRANT_GRACE_PERIOD_ADMIN,
     NotificationType.AI_GRANT_EXPIRED,
     NotificationType.AI_GRANT_PAYMENT_FAILED,
-    NotificationType.GUEST_CODE_SENT,
     NotificationType.REGISTRATION_PENDING,
 }
 

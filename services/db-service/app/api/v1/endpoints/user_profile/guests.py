@@ -174,6 +174,8 @@ async def search(
     guest_phone_number: str | None = None,
     relationship: str | None = None,
     gender: Gender | None = None,
+    email: str | None = None,
+    is_subordinate: bool | None = None,
     from_date: datetime.datetime | None = None,
     to_date: datetime.datetime | None = None,
     page: int = 1,

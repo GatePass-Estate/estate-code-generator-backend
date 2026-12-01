@@ -13,6 +13,7 @@ from app.schemas.cache_service.cache_schema import (
     FreezeResponse,
     GetResponse,
     ListResponse,
+    ShareEmailResponse,
 )
 from app.services.cache_service.cache_handler import (
     CacheHandlerService as Service,
@@ -181,6 +182,40 @@ async def freeze(
         logger.exception(
             "An unexpected error happened while freezing the item"
         )
+        raise HTTPException(
+            status_code=500, detail="Internal server error"
+        ) from e
+
+
+@router.patch(
+    "/{code}/share-email",
+    response_model=ShareEmailResponse,
+    status_code=status.HTTP_200_OK,
+    responses={
+        500: {"description": "Internal server error"},
+        404: {"description": "Item not found"},
+        200: {"description": "Email share count incremented"},
+    },
+    description="Increment the email share count on a visitor code",
+)
+async def increment_email_share(
+    code: str,
+    service: Service = Depends(get_service),
+) -> ShareEmailResponse:
+    """Increment the email share counter for a visitor code."""
+    try:
+        result = await service.increment_email_share(code=code)
+        logger.info(
+            "API email share incremented code=%s count=%s",
+            code,
+            result.email_share_count,
+        )
+        return result
+    except NotFoundError as e:
+        logger.warning("API email share not found code=%s", code)
+        raise HTTPException(status_code=404, detail="Item not found") from e
+    except Exception as e:
+        logger.exception("Error incrementing email share count")
         raise HTTPException(
             status_code=500, detail="Internal server error"
         ) from e

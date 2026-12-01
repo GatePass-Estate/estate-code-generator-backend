@@ -137,6 +137,17 @@ class CodeService:
             code=code, user_details=user_details
         )
 
+    async def share_code_via_email(
+        self,
+        code: str,
+        user_details: dict | None = None,
+    ) -> dict:
+        """Share a visitor code via email (max 3 times)."""
+        return await self.repository.share_code_via_email(
+            code=code,
+            user_details=user_details,
+        )
+
     async def update_resident_code(
         self, user_id: UUID4, user_details: dict | None = None
     ) -> CreateResponse:
