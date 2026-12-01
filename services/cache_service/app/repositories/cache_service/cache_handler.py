@@ -17,6 +17,7 @@ from app.schemas.cache_service.cache_schema import (
     GetResponse,
     ListResponse,
     Receiver,
+    ShareEmailResponse,
 )
 
 logger = logging.getLogger(__name__)
@@ -406,6 +407,47 @@ class CacheHandlerRepository:
             logger.exception("Freeze toggle failed code=%s", code)
             raise HTTPException(status_code=500, detail=str(e))
 
+    async def _increment_email_share(
+        self,
+        session: redis.Redis,
+        code: str,
+    ) -> dict:
+        """
+        Increment ``email_share_count`` on a cached visitor code.
+
+        Returns the updated count. Does not modify validity or TTL.
+        """
+        try:
+            result = await self._get_raw(session, code)
+            count = result.get("email_share_count", 0) + 1
+            result["email_share_count"] = count
+
+            redis_ttl = await session.ttl(code)
+            await session.set(code, json.dumps(result))
+            if redis_ttl > 0:
+                await session.expire(code, redis_ttl)
+
+            logger.info(
+                "Email share count incremented code=%s user_id=%s "
+                "email_share_count=%s",
+                result.get("hashed_code", code),
+                result.get("user_id"),
+                count,
+            )
+            return {
+                "hashed_code": result.get("hashed_code", code),
+                "email_share_count": count,
+            }
+        except NotFoundError:
+            logger.warning(
+                "Email share increment failed code=%s reason=not_found",
+                code,
+            )
+            raise NotFoundError("Invalid code!")
+        except Exception as e:
+            logger.exception("Email share increment failed code=%s", code)
+            raise HTTPException(status_code=500, detail=str(e))
+
     async def _delete_item(
         self,
         session: redis.Redis,
@@ -689,6 +731,29 @@ class CacheHandlerRepository:
             logger.exception(
                 "Freeze toggle repository call failed code=%s", code
             )
+            raise HTTPException(status_code=500, detail=str(e)) from e
+
+    async def increment_email_share(self, code: str) -> ShareEmailResponse:
+        """
+        Increment email share count on a visitor code.
+
+        Raises:
+            NotFoundError: If the code does not exist in Redis.
+            HTTPException: On unexpected persistence errors.
+        """
+        try:
+            response = await self._increment_email_share(self.session, code)
+            result = ShareEmailResponse.model_validate(response)
+            logger.info(
+                "Email share incremented code=%s count=%s",
+                code,
+                result.email_share_count,
+            )
+            return result
+        except NotFoundError:
+            raise
+        except Exception as e:
+            logger.exception("Email share increment failed code=%s", code)
             raise HTTPException(status_code=500, detail=str(e)) from e
 
     async def delete(self, code: str) -> bool:

@@ -22,6 +22,7 @@ __all__ = [
     "GetResponseResident",
     "ExtendResponse",
     "FreezeResponse",
+    "ShareCodeResponse",
 ]
 
 # Shared configuration for the pydantic models
@@ -366,6 +367,17 @@ class FreezeResponse(BaseModel):
     frozen: bool = Field(..., description="Current frozen state")
     is_valid: bool = Field(
         ..., description="Whether the code is valid after the toggle"
+    )
+
+    model_config = model_config
+
+
+class ShareCodeResponse(BaseModel):
+    """Response after sharing a code via email."""
+
+    shared: bool = Field(..., description="Whether the email was queued")
+    email_share_count: int = Field(
+        ..., description="Total shares for this code"
     )
 
     model_config = model_config

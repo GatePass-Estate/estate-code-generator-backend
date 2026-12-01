@@ -46,10 +46,12 @@ class TrustedDevicesService:
             request=request, page=page, limit=limit
         )
 
-    async def revoke_all_for_user(self, user_id: str) -> None:
+    async def revoke_all_for_user(self, user_id) -> None:
         from uuid import UUID
 
-        return await self.repository.revoke_all_for_user(user_id=UUID(user_id))
+        if not isinstance(user_id, UUID):
+            user_id = UUID(user_id)
+        return await self.repository.revoke_all_for_user(user_id=user_id)
 
     async def get_by_token_hash(self, token_hash: str) -> GetResponse:
         return await self.repository.get_by_token_hash(token_hash)

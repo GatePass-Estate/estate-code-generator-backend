@@ -13,6 +13,7 @@ from app.schemas.cache_service.cache_schema import (
     FreezeResponse,
     GetResponse,
     ListResponse,
+    ShareEmailResponse,
 )
 
 logger = logging.getLogger(__name__)
@@ -65,6 +66,10 @@ class CacheHandlerService:
         return await self.repository._get_all_items(
             user_id=user_id, estate_id=estate_id
         )
+
+    async def increment_email_share(self, code: str) -> ShareEmailResponse:
+        """Increment email share count on a visitor code."""
+        return await self.repository.increment_email_share(code=code)
 
     async def delete(self, code: str) -> bool:
         """Delete a visitor access code from Redis."""

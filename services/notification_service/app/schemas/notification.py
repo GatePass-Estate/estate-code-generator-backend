@@ -55,6 +55,8 @@ class NotificationType(str, Enum):
     AI_GRANT_GRACE_PERIOD_ADMIN = "AI_GRANT_GRACE_PERIOD_ADMIN"
     AI_GRANT_EXPIRED = "AI_GRANT_EXPIRED"
     AI_GRANT_PAYMENT_FAILED = "AI_GRANT_PAYMENT_FAILED"
+    # Self-registration
+    REGISTRATION_PENDING = "REGISTRATION_PENDING"
 
 
 # Types for which user preferences are ignored — always delivered
@@ -91,6 +93,7 @@ MANDATORY_TYPES: set[NotificationType] = {
     NotificationType.AI_GRANT_GRACE_PERIOD_ADMIN,
     NotificationType.AI_GRANT_EXPIRED,
     NotificationType.AI_GRANT_PAYMENT_FAILED,
+    NotificationType.REGISTRATION_PENDING,
 }
 
 # Types that do NOT create an in-app notification row.
@@ -164,7 +167,7 @@ PUSH_TYPES: set[NotificationType] = {
     NotificationType.AI_GRANT_GRACE_PERIOD_ADMIN,
     NotificationType.AI_GRANT_EXPIRED,
     NotificationType.AI_GRANT_PAYMENT_FAILED,
-    NotificationType.GUEST_CODE_SENT,
+    NotificationType.REGISTRATION_PENDING,
 }
 
 
