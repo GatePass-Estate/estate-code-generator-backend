@@ -64,6 +64,7 @@ def get_service(
 async def generate(
     receiver: str,
     request: CreateRequestVisitor | CreateRequestResident,
+    background_tasks: BackgroundTasks,
     service: Service = Depends(get_service),
     current_user: dict = Depends(get_current_user),
     auth_token: str | None = Depends(auth_token_from_request),
@@ -117,12 +118,36 @@ async def generate(
         )
 
     try:
-        return await service.generate(
+        result = await service.generate(
             request=request,
             receiver=receiver,
             user_details=user_details,
             auth_token=auth_token,
         )
+
+        if (
+            isinstance(request, CreateRequestVisitor)
+            and request.send_code_to_email
+            and request.guest_email
+        ):
+            background_tasks.add_task(
+                fire_notify,
+                {
+                    "type": "GUEST_CODE_SENT",
+                    "title": "Your access code",
+                    "body": (f"Your access code is: " f"{result.hashed_code}"),
+                    "recipient_emails": [request.guest_email],
+                    "metadata": {
+                        "visitor_name": (request.visitor_fullname),
+                        "code": result.hashed_code,
+                        "valid_until": result.valid_until,
+                        "additional_note": (request.additional_note),
+                        "estate_id": str(request.estate_id),
+                    },
+                },
+            )
+
+        return result
     except HTTPException:
         raise
     except ScheduleError as e:

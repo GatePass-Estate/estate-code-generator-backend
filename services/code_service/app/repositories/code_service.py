@@ -876,6 +876,12 @@ class CodeServiceRepository:
                     "security_id": user_details.get("id"),
                     "visit_time": datetime.now(timezone.utc).isoformat(),
                 }
+                if record.get("additional_note"):
+                    visitlog_data["additional_note"] = record.get(
+                        "additional_note"
+                    )
+                if record.get("is_subordinate"):
+                    visitlog_data["is_subordinate"] = True
                 try:
                     db_url = (
                         f"{settings.DB_SERVICE_URL}api/v1/"

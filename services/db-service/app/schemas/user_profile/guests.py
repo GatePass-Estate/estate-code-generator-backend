@@ -2,7 +2,7 @@ from datetime import datetime
 from enum import Enum
 from typing import List, Optional
 
-from pydantic import UUID4, BaseModel, Field, field_serializer
+from pydantic import UUID4, BaseModel, EmailStr, Field, field_serializer
 
 from app.schemas.base import (
     BaseListResponse,
@@ -57,6 +57,14 @@ class GuestBase(BaseModel):
     gender: Gender = Field(..., description="Gender of the guest")
 
     relationship: str = Field(..., description="Relationship with guest")
+
+    email: EmailStr | None = Field(
+        None, description="Email address of the guest"
+    )
+    is_subordinate: bool = Field(
+        default=False,
+        description="Whether this guest is a subordinate (internal guest)",
+    )
 
     @field_serializer("resident_id")
     def serialize_resident_id(self, value: UUID4) -> str:
@@ -133,6 +141,14 @@ class UpdateRequest(BaseModel):
 
     relationship: str | None = Field(
         default=None, description="Relationship with guest"
+    )
+
+    email: EmailStr | None = Field(
+        default=None, description="Email address of the guest"
+    )
+    is_subordinate: bool | None = Field(
+        default=None,
+        description="Whether this guest is a subordinate (internal guest)",
     )
 
     @field_serializer("resident_id")
@@ -217,6 +233,12 @@ class SearchRequest(BaseSearchRequest):
     )
     resident_id: Optional[UUID4] = Field(
         None, description="Resident who saved the guest"
+    )
+    email: Optional[EmailStr] = Field(
+        None, description="Email address of the guest"
+    )
+    is_subordinate: Optional[bool] = Field(
+        None, description="Filter by subordinate status"
     )
 
 

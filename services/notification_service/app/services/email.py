@@ -932,6 +932,50 @@ async def send_user_feedback_email(
     await _send(subject, settings.FEEDBACK_RECIPIENT_EMAIL, html_body)
 
 
+async def send_guest_code_email(
+    email: str,
+    visitor_name: str,
+    code: str,
+    valid_until: str,
+    additional_note: str | None = None,
+) -> None:
+    """Send the generated access code directly to a guest's email."""
+    # Format the raw UTC timestamp (e.g. "2026-12-01 14:30:00.000+0000")
+    # into a human-friendly WAT display.
+    try:
+        dt = datetime.strptime(
+            valid_until, "%Y-%m-%d %H:%M:%S.%f%z"
+        ).astimezone(_WAT)
+        valid_until_display = dt.strftime("%d %b %Y, %I:%M %p WAT")
+    except ValueError:
+        valid_until_display = valid_until
+
+    note_block = ""
+    if additional_note:
+        note_block = (
+            f"<br><b>Note from resident:</b> {_text_to_html(additional_note)}"
+        )
+    details = (
+        "You have been invited to visit via GatePass. "
+        "Please present the access code below to security on arrival."
+        f"<br><br>"
+        f"<b>Access Code:</b> {_esc(code)}<br>"
+        f"<b>Valid Until:</b> {_esc(valid_until_display)}"
+        f"{note_block}"
+    )
+    body = _build_email(
+        heading="Your Access Code",
+        first_name=_esc(visitor_name),
+        instruction=details,
+        instruction_is_html=True,
+    )
+    await _send(
+        _subject("Your GatePass Access Code"),
+        email,
+        body,
+    )
+
+
 async def dispatch_email(
     notification_type: NotificationType,
     email: str,
@@ -1156,6 +1200,14 @@ async def dispatch_email(
             button_href=f"{_FRONTEND_BASE_URL}/settings/subscription",
         )
         await _send("Payment failed for your GatePass AI grant", email, body)
+    elif notification_type == NotificationType.GUEST_CODE_SENT:
+        await send_guest_code_email(
+            email=email,
+            visitor_name=metadata.get("visitor_name", "Guest"),
+            code=metadata.get("code", ""),
+            valid_until=metadata.get("valid_until", ""),
+            additional_note=metadata.get("additional_note"),
+        )
     else:
         logger.warning(
             "No email handler for notification type %s", notification_type

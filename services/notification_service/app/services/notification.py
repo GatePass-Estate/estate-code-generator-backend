@@ -165,11 +165,32 @@ class NotificationService:
 
     # ── Main entry point ──────────────────────────────────────────────────
 
+    async def _deliver_to_emails(self, request: InternalNotifyRequest) -> None:
+        """Send email-only notifications to external email addresses."""
+        for email in request.recipient_emails:
+            try:
+                await dispatch_email(
+                    notification_type=request.type,
+                    email=email,
+                    first_name="",
+                    metadata=request.metadata or {},
+                )
+            except Exception:
+                logger.exception(
+                    "Email dispatch failed for %s type %s",
+                    email,
+                    request.type.value,
+                )
+
     async def process(self, request: InternalNotifyRequest) -> None:
         """
         Resolve recipients, persist notification rows, then deliver
         push and email per-user.
         """
+        if request.recipient_emails:
+            await self._deliver_to_emails(request)
+            return
+
         user_ids = await self._resolve_recipients(request)
         if not user_ids:
             logger.warning(
