@@ -10,6 +10,7 @@ from app.repositories.code_service.log_feature_engineering import (
 from app.schemas.code_service.log_feature_engineering import (
     BatchLookupRequest,
     BatchLookupResponse,
+    BatchStatusLookupResponse,
     UpsertRequest,
     UpsertResponse,
 )
@@ -28,6 +29,12 @@ class LogFeatureEngineeringService:
     ) -> BatchLookupResponse:
         items = await self.repository.batch_lookup(request)
         return BatchLookupResponse(items=items)
+
+    async def batch_status_lookup(
+        self, request: BatchLookupRequest
+    ) -> BatchStatusLookupResponse:
+        items = await self.repository.batch_status_lookup(request)
+        return BatchStatusLookupResponse(items=items)
 
     async def upsert(self, request: UpsertRequest) -> UpsertResponse:
         row_id, prediction_result_id = await self.repository.upsert(request)

@@ -5,7 +5,8 @@ Pipeline stages (see :meth:`SpatialAnomalyOrchestrator.analyze`):
 
 1. **Fetch** — per-scope log cohorts via :func:`load_log_records_for_analysis`.
 2. **Engineer** — active features only (:mod:`app.core.feature_config`).
-3. **Reference** — batch-load stored non-anomalous vectors; exact-key schema match.
+3. **Reference** — status lookup; trim slices to 40 priors; batch-load up to
+   50 stored vectors; exact-key schema match.
 4. **Detect** — K-means, DBSCAN, LOF per scope (:mod:`app.pipeline.analysis_manager`).
 5. **Ensemble** — history-confidence weighted scope mean.
 6. **Persist** — upsert focal features + prediction payload to db-service.
@@ -36,10 +37,14 @@ from app.core.severity_config import severity_from_final_score
 from app.core.feature_config import feature_label, scope_label
 from app.domain.anomaly_types import AnomalyType
 from app.domain.log_feature_store import (
+    cap_prior_log_ids_for_lookup,
+    collect_slice_log_ids,
+    filter_log_rows_excluding_anomalous,
     historical_vectors_for_scope_matching_active,
     previous_anchor_log_ids,
 )
 from app.integrations.db_service_feature_engineering import (
+    batch_lookup_anomaly_status,
     batch_lookup_engineered_features,
     log_kind_from_slices_source,
     upsert_focal_engineered_features,
@@ -47,6 +52,9 @@ from app.integrations.db_service_feature_engineering import (
 from app.integrations.db_service_logs import (
     history_window_days,
     load_log_records_for_analysis,
+)
+from app.integrations.spatial_log_history_depth import (
+    trim_log_slices_after_anomaly_filter,
 )
 from app.models.code_validation import CodeValidationPayload, Receiver
 from app.models.spatial_anomaly_schema import (
@@ -165,16 +173,49 @@ class SpatialAnomalyOrchestrator:
         focal_features_by_scope: dict[str, dict[str, float]] = {}
         log_kind = log_kind_from_slices_source(log_slices.source)
 
+        slice_log_ids = collect_slice_log_ids(log_slices, resolved)
+        anomalous_log_ids = await batch_lookup_anomaly_status(
+            client,
+            settings,
+            log_ids=slice_log_ids,
+            anomaly_type=anomaly_type,
+            log_kind=log_kind,
+        )
+        trace(
+            "history-anomaly-filter",
+            "exclude flagged logs from slice feature engineering",
+            slice_log_ids=len(slice_log_ids),
+            anomalous_excluded=len(anomalous_log_ids),
+        )
+
+        log_slices = trim_log_slices_after_anomaly_filter(
+            log_slices,
+            anomalous_log_ids,
+            prior_cap=int(settings.SPATIAL_REFERENCE_PRIOR_CAP),
+        )
+        _trace_log_slices(log_slices)
+
         # Step 2 — per-scope feature engineering, history lookup, detector scoring.
         for scope in resolved:
-            scope_rows = log_slices.rows_for_analysis_scope(scope)
+            scope_rows = filter_log_rows_excluding_anomalous(
+                log_slices.rows_for_analysis_scope(scope),
+                focal_record,
+                anomalous_log_ids,
+            )
             feats = await build_feature_vector(
                 pipeline, scope, scope_rows, ctx
             )
             focal_features_by_scope[scope.value] = feats
             # Temporal uses resident cohort ids; other scopes use their own slice.
-            history_rows = log_slices.rows_for_history_lookup(scope)
-            prev_log_ids = previous_anchor_log_ids(history_rows, focal_record)
+            history_rows = filter_log_rows_excluding_anomalous(
+                log_slices.rows_for_history_lookup(scope),
+                focal_record,
+                anomalous_log_ids,
+            )
+            prev_log_ids = cap_prior_log_ids_for_lookup(
+                previous_anchor_log_ids(history_rows, focal_record),
+                int(settings.SPATIAL_FEATURE_STORE_BATCH_LOOKUP_LIMIT),
+            )
             stored_rows = await batch_lookup_engineered_features(
                 client,
                 settings,

@@ -87,6 +87,26 @@ class BatchLookupResponse(BaseModel):
     items: list[StoredFeatureRecord]
 
 
+class LogFeatureStatusRecord(BaseModel):
+    """Anomaly flag for one log anchor that has a feature-store row."""
+
+    model_config = model_config
+
+    visitor_log_id: UUID4 | None = None
+    resident_log_id: UUID4 | None = None
+    is_anomalous: bool = Field(
+        description="Persisted anomaly flag for this log + anomaly_type.",
+    )
+
+
+class BatchStatusLookupResponse(BaseModel):
+    """Status for each requested log id that exists in the feature store."""
+
+    model_config = model_config
+
+    items: list[LogFeatureStatusRecord]
+
+
 class UpsertRequest(BaseModel):
     """Create or update the feature snapshot for one log validation."""
 

@@ -11,7 +11,10 @@ import httpx
 from app.core.config import Settings
 from app.core.exceptions import FeatureStoreError
 from app.domain.anomaly_types import AnomalyType
-from app.domain.log_feature_store import FEATURE_JSON_COLUMN
+from app.domain.log_feature_store import (
+    FEATURE_JSON_COLUMN,
+    anomalous_anchor_ids_from_status_items,
+)
 from app.domain.log_kind import LogKind
 from app.integrations.db_service_logs import _db_url
 from app.models.code_validation import CodeValidationPayload
@@ -94,6 +97,58 @@ async def batch_lookup_engineered_features(
         ],
     )
     return rows
+
+
+async def batch_lookup_anomaly_status(
+    client: httpx.AsyncClient,
+    settings: Settings,
+    *,
+    log_ids: list[UUID],
+    anomaly_type: AnomalyType,
+    log_kind: LogKind,
+) -> frozenset[UUID]:
+    """
+    POST ``/logfeatureengineering/batch-status-lookup``.
+
+    Returns log ids with a feature-store row and ``is_anomalous=true``.
+    """
+    if not log_ids:
+        return frozenset()
+    url = _db_url(
+        settings,
+        "api/v1/codeservice/logfeatureengineering/batch-status-lookup",
+    )
+    payload = {
+        "log_ids": [str(x) for x in log_ids],
+        "anomaly_type": anomaly_type.value,
+        "log_kind": log_kind.value,
+    }
+    try:
+        response = await client.post(url, json=payload)
+        response.raise_for_status()
+    except httpx.RequestError as exc:
+        raise FeatureStoreError(
+            f"db-service feature batch-status-lookup failed: {exc}",
+        ) from exc
+    except httpx.HTTPStatusError as exc:
+        raise FeatureStoreError(
+            f"db-service feature batch-status-lookup HTTP error: {exc}",
+            status_code=502,
+        ) from exc
+    data = response.json()
+    items = data.get("items") or []
+    if not isinstance(items, list):
+        return frozenset()
+    rows = [x for x in items if isinstance(x, dict)]
+    anomalous = anomalous_anchor_ids_from_status_items(rows, log_kind)
+    trace(
+        "feature-store-status",
+        "batch-status-lookup response",
+        ids_requested=len(log_ids),
+        rows_returned=len(rows),
+        anomalous_count=len(anomalous),
+    )
+    return anomalous
 
 
 async def upsert_focal_engineered_features(
