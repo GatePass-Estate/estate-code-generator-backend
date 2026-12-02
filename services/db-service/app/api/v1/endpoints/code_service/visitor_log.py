@@ -175,6 +175,7 @@ async def search(
     gender: str | None = None,
     hashed_code: str | None = None,
     security_id: UUID4 | None = None,
+    is_subordinate: bool | None = None,
     visit_time: datetime.datetime | None = None,
     from_date: datetime.datetime | None = None,
     to_date: datetime.datetime | None = None,
@@ -207,6 +208,8 @@ async def search(
         hashed_code: Visitor's generated access code.
         security_id: Security personnel who validated the visit.
         visit_time: Timestamp of visitor validation
+        is_subordinate: Whether the visitor is a subordinate of the security
+            personnel.
         unique: Collapse to one entry per unique visitor code.
         ascending: Order ascending by time when True.
 
