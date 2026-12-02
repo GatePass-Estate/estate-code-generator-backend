@@ -22,6 +22,8 @@ def test_active_features_exclude_retired_cumulative_keys():
     assert feat.RELATIONSHIP_FREQUENCY not in visitor_keys
 
     resident_keys = set(active_features_for_scope(AnalysisScope.RESIDENT))
+    assert feat.RESIDENT_INTERVISIT_TIME in resident_keys
+    assert feat.VISIT_INTERARRIVAL_TIME not in resident_keys
     assert feat.RESIDENT_TIME_SINCE_LAST_VISIT not in resident_keys
 
     estate_keys = set(active_features_for_scope(AnalysisScope.ESTATE_WIDE))
@@ -30,7 +32,9 @@ def test_active_features_exclude_retired_cumulative_keys():
     security_keys = set(active_features_for_scope(AnalysisScope.SECURITY))
     assert feat.GUARD_TOTAL_VALIDATIONS not in security_keys
     assert feat.HOUR_OF_DAY not in security_keys
-    assert feat.GUARD_NIGHT_VALIDATION_FREQUENCY in security_keys
+    assert feat.GUARD_INTERVALIDATION_TIME in security_keys
+    assert feat.GUARD_NIGHT_VALIDATION_FREQUENCY not in security_keys
+    assert feat.VISITOR_WEEKLY_FREQUENCY not in visitor_keys
 
 
 def test_feature_label_returns_human_readable_name():

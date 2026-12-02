@@ -20,6 +20,8 @@ Retired feature rationale (finetuning session)
 --------------------------------------------
 * Cumulative window counts (``visitor_total_visits``, guard totals) — monotonic
   within a cohort; skew normals as history grows.
+* Fixed-denominator ``*_frequency`` cadence proxies — same monotonic ceiling as
+  raw counts (see inactive list).
 * ``relationship_frequency`` — controlled by structured relationship input.
 * Raw ``*_time_since_last_visit`` — penalised long gaps; product policy prefers
   rate/interarrival features instead (see inactive list).
@@ -40,6 +42,9 @@ INACTIVE_FEATURES: frozenset[str] = frozenset(
         feat.RELATIONSHIP_FREQUENCY,
         feat.RESIDENT_TIME_SINCE_LAST_VISIT,
         feat.VISITOR_TIME_SINCE_LAST_VISIT,
+        feat.VISITOR_WEEKLY_FREQUENCY,
+        feat.RESIDENT_VISIT_FREQUENCY,
+        feat.GUARD_NIGHT_VALIDATION_FREQUENCY,
     }
 )
 
@@ -56,22 +61,16 @@ ACTIVE_FEATURES: dict[AnalysisScope, tuple[str, ...]] = {
     AnalysisScope.TEMPORAL: _TEMPORAL_FEATURES,
     AnalysisScope.VISITOR: (
         feat.VISIT_INTERARRIVAL_TIME,
-        feat.VISITOR_WEEKLY_FREQUENCY,
         feat.RELATIONSHIP_TRANSITION,
     ),
-    AnalysisScope.RESIDENT: (
-        feat.VISIT_INTERARRIVAL_TIME,
-        feat.RESIDENT_VISIT_FREQUENCY,
-    ),
+    AnalysisScope.RESIDENT: (feat.RESIDENT_INTERVISIT_TIME,),
     AnalysisScope.SECURITY: (
-        feat.GUARD_NIGHT_VALIDATION_FREQUENCY,
+        feat.GUARD_INTERVALIDATION_TIME,
         feat.GUARD_NIGHT_VALIDATION_SHARE,
     ),
     AnalysisScope.ESTATE_WIDE: (
         feat.VISIT_INTERARRIVAL_TIME,
-        feat.RESIDENT_VISIT_FREQUENCY,
-        feat.VISITOR_WEEKLY_FREQUENCY,
-        feat.GUARD_NIGHT_VALIDATION_FREQUENCY,
+        feat.GUARD_INTERVALIDATION_TIME,
         feat.GUARD_NIGHT_VALIDATION_SHARE,
     ),
 }
@@ -92,6 +91,8 @@ FEATURE_LABELS: dict[str, str] = {
     feat.GUARD_TOTAL_VALIDATIONS: "Guard Total Validations",
     feat.GUARD_NIGHT_VALIDATIONS: "Guard Night Validations",
     feat.GUARD_NIGHT_VALIDATION_FREQUENCY: "Guard Night Validation Frequency",
+    feat.GUARD_INTERVALIDATION_TIME: "Guard Intervalidation Time",
+    feat.RESIDENT_INTERVISIT_TIME: "Resident Intervisit Time",
     feat.GUARD_NIGHT_VALIDATION_SHARE: "Guard Night Validation Share",
     feat.RELATIONSHIP_FREQUENCY: "Relationship Frequency",
     feat.RELATIONSHIP_TRANSITION: "Relationship Transition",

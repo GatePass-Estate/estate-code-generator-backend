@@ -44,6 +44,8 @@ _FEATURE_METHOD_NAMES: dict[str, str] = {
     feat.GUARD_NIGHT_VALIDATION_SHARE: "_feature_guard_night_validation_share",
     feat.RELATIONSHIP_FREQUENCY: "_feature_relationship_frequency",
     feat.RELATIONSHIP_TRANSITION: "_feature_relationship_transition",
+    feat.RESIDENT_INTERVISIT_TIME: "_feature_resident_intervisit_time",
+    feat.GUARD_INTERVALIDATION_TIME: "_feature_guard_intervalidation_time",
 }
 
 
@@ -382,6 +384,29 @@ class SpatialAnomalyPipelineBase(ABC):
             return 0.0
         return float(night / total)
 
+    def _feature_visit_interarrival_time(
+        self, records: list[dict[str, Any]], context: dict[str, Any]
+    ) -> float:
+        """Mean inter-arrival hours for consecutive events up to the focal."""
+        c = context.get(_FE_SCOPE_ROW_CACHE_KEY)
+        if isinstance(c, dict) and "gaps_through_focal" in c:
+            return self._mean(c["gaps_through_focal"])
+        ordered = self._ordered_for_features(records, context)
+        idx = self._focal_index_for_features(ordered, context)
+        return self._mean(self._gaps_through_focal(ordered, idx))
+
+    def _feature_resident_intervisit_time(
+        self, records: list[dict[str, Any]], context: dict[str, Any]
+    ) -> float:
+        """Mean hours between resident cohort visits up to the focal."""
+        return self._feature_visit_interarrival_time(records, context)
+
+    def _feature_guard_intervalidation_time(
+        self, records: list[dict[str, Any]], context: dict[str, Any]
+    ) -> float:
+        """Mean hours between the guard's validations up to the focal."""
+        return self._feature_visit_interarrival_time(records, context)
+
 
 class VisitorAnomalyPipeline(SpatialAnomalyPipelineBase):
     """Visitor mode: all feature scopes; focal = anchor visitor log row."""
@@ -477,19 +502,6 @@ class VisitorAnomalyPipeline(SpatialAnomalyPipelineBase):
             out = 0.0
             return out
         out = (focal_ts - prev_ts).total_seconds() / 3600.0
-        return out
-
-    def _feature_visit_interarrival_time(
-        self, records: list[dict[str, Any]], context: dict[str, Any]
-    ) -> float:
-        """Mean inter-arrival hours for consecutive visits up to the focal."""
-        c = context.get(_FE_SCOPE_ROW_CACHE_KEY)
-        if isinstance(c, dict) and "gaps_through_focal" in c:
-            out = self._mean(c["gaps_through_focal"])
-            return out
-        ordered = self._ordered_for_features(records, context)
-        idx = self._focal_index_for_features(ordered, context)
-        out = self._mean(self._gaps_through_focal(ordered, idx))
         return out
 
     def _feature_night_visit_flag(
@@ -675,19 +687,6 @@ class ResidentAnomalyPipeline(SpatialAnomalyPipelineBase):
             out = 0.0
             return out
         out = (focal_ts - prev_ts).total_seconds() / 3600.0
-        return out
-
-    def _feature_visit_interarrival_time(
-        self, records: list[dict[str, Any]], context: dict[str, Any]
-    ) -> float:
-        """Mean inter-arrival hours for consecutive accesses up to the focal."""
-        c = context.get(_FE_SCOPE_ROW_CACHE_KEY)
-        if isinstance(c, dict) and "gaps_through_focal" in c:
-            out = self._mean(c["gaps_through_focal"])
-            return out
-        ordered = self._ordered_for_features(records, context)
-        idx = self._focal_index_for_features(ordered, context)
-        out = self._mean(self._gaps_through_focal(ordered, idx))
         return out
 
     def _feature_night_visit_flag(
