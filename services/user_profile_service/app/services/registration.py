@@ -142,14 +142,23 @@ class RegistrationService:
 
         estate_id = link["estate_id"]
         estate_name = ""
+        estate_city = None
+        estate_postal_code = None
+        estate_state = None
         if self.estate_repo:
             estate = await self.estate_repo.get_estate_by_id(estate_id)
             if estate:
                 estate_name = estate.name
+                estate_city = estate.city
+                estate_postal_code = estate.postal_code
+                estate_state = estate.state
 
         return ValidateLinkResponse(
             valid=True,
             estate_name=estate_name,
+            estate_city=estate_city,
+            estate_postal_code=estate_postal_code,
+            estate_state=estate_state,
         )
 
     async def apply(

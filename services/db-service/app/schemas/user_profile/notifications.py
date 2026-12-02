@@ -72,6 +72,10 @@ class NotificationType(str, Enum):
     AI_GRANT_GRACE_PERIOD_ADMIN = "AI_GRANT_GRACE_PERIOD_ADMIN"
     AI_GRANT_EXPIRED = "AI_GRANT_EXPIRED"
     AI_GRANT_PAYMENT_FAILED = "AI_GRANT_PAYMENT_FAILED"
+    # Self-registration
+    REGISTRATION_PENDING = "REGISTRATION_PENDING"
+    # Guest code sharing
+    GUEST_CODE_SENT = "GUEST_CODE_SENT"
 
 
 class DevicePlatform(str, Enum):
