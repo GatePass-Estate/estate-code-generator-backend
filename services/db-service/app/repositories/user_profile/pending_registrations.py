@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 from uuid import UUID
 
 from pydantic import UUID4
-from sqlalchemy import Select, func, select
+from sqlalchemy import Select, String, cast, func, select
 from sqlalchemy.exc import IntegrityError, NoResultFound, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -241,7 +241,7 @@ class PendingRegistrationsRepository:
 
                 if isinstance(field_value, str):
                     query = query.where(
-                        func.lower(column) == field_value.lower()
+                        func.lower(cast(column, String)) == field_value.lower()
                     )
                 else:
                     query = query.where(column == field_value)

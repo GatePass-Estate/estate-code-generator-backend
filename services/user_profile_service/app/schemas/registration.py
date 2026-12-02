@@ -82,6 +82,11 @@ class ValidateLinkResponse(BaseModel):
 
     valid: bool = Field(..., description="Whether the token is valid")
     estate_name: str = Field(..., description="Name of the estate")
+    estate_city: str | None = Field(None, description="City of the estate")
+    estate_postal_code: str | None = Field(
+        None, description="Postal code of the estate"
+    )
+    estate_state: str | None = Field(None, description="State of the estate")
 
 
 class ApplyRegistrationRequest(BaseModel):

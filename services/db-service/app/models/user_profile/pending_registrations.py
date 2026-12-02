@@ -55,7 +55,12 @@ class PendingRegistrations(BaseModelDB):
     phone_number = Column(String, nullable=True)
     home_address = Column(String, nullable=False)
     gender = Column(
-        Enum(Gender, name="gender", schema="core", create_type=False),
+        Enum(
+            Gender,
+            name="gender",
+            schema="core",
+            create_type=False,
+        ),
         nullable=False,
     )
     role = Column(
@@ -63,7 +68,8 @@ class PendingRegistrations(BaseModelDB):
             PendingRegistrationRole,
             name="pending_registration_role",
             schema="core",
-            create_type=True,
+            create_type=False,
+            values_callable=lambda e: [i.value for i in e],
         ),
         nullable=False,
     )
@@ -72,7 +78,8 @@ class PendingRegistrations(BaseModelDB):
             RegistrationStatus,
             name="registration_status",
             schema="core",
-            create_type=True,
+            create_type=False,
+            values_callable=lambda e: [i.value for i in e],
         ),
         nullable=False,
         server_default="pending",
