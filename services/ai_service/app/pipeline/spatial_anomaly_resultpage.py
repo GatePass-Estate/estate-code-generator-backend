@@ -45,6 +45,8 @@ from app.domain.features import (
     RELATIONSHIP_FREQUENCY,
     RELATIONSHIP_TRANSITION,
     RESIDENT_TIME_SINCE_LAST_VISIT,
+    GUARD_INTERVALIDATION_TIME,
+    RESIDENT_INTERVISIT_TIME,
     RESIDENT_VISIT_FREQUENCY,
     TIME_SINCE_LAST_VISIT,
     VISIT_HOUR_BUCKET,
@@ -105,6 +107,12 @@ FEATURE_DESCRIPTIONS = {
         "Hours since the resident was last visited by anyone in the window."
     ),
     VISIT_INTERARRIVAL_TIME: "Gap between consecutive visits in the cohort.",
+    RESIDENT_INTERVISIT_TIME: (
+        "Mean hours between visits to this resident up to the focal visit."
+    ),
+    GUARD_INTERVALIDATION_TIME: (
+        "Mean hours between this guard's validations up to the focal event."
+    ),
     NIGHT_VISIT_FLAG: "Whether the visit occurred during night hours.",
     VISITOR_TOTAL_VISITS: "Lifetime visit count for this visitor.",
     VISITOR_WEEKLY_FREQUENCY: "Average weekly visit rate for this visitor.",

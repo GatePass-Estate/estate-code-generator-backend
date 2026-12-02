@@ -54,8 +54,8 @@ def test_build_anomaly_overview_averages_and_picks_top_six():
                                 _fc("hour_of_day", 10.0, 0.7),
                                 _fc("night_visit_flag", 0.0, 0.8),
                                 _fc("guard_night_validation_share", 0.2, 0.6),
-                                _fc("visitor_weekly_frequency", 2.0, 0.5),
-                                _fc("resident_visit_frequency", 3.0, 0.3),
+                                _fc("visit_interarrival_time", 2.0, 0.5),
+                                _fc("guard_intervalidation_time", 3.0, 0.3),
                             ],
                         ),
                     ]
@@ -147,7 +147,7 @@ def test_overview_factors_use_period_max_keys_when_sample_misses_scope():
         scope_max_scores={"visitor_specific": 0.98, "estate_wide": 0.9},
         scope_feature_max_values={
             "temporal": {"hour_of_day": 22.0},
-            "visitor_specific": {"visitor_weekly_frequency": 4.9},
+            "visitor_specific": {"visit_interarrival_time": 4.9},
             "estate_wide": {"hour_of_day": 22.0},
         },
     )
@@ -159,7 +159,7 @@ def test_overview_factors_use_period_max_keys_when_sample_misses_scope():
     visitor = by_scope["visitor_specific"]
     names = [s.feature_name for s in visitor.sub_factors]
     assert "hour_of_day" not in names
-    assert "visitor_weekly_frequency" in names
+    assert "visit_interarrival_time" in names
     assert hour.normal_value == 0.0
     assert hour.percentage == 0.0
     assert hour.scale == pytest.approx(22.0)
@@ -430,12 +430,12 @@ def test_case_spider_plot_skips_features_missing_on_instance():
     )
 
     ranked = [
-        ("visitor_weekly_frequency", 0.9, 1.0),
+        ("visit_interarrival_time", 0.9, 1.0),
         ("relationship_transition", 0.8, 2.0),
-        ("visit_interarrival_time", 0.7, 0.1),
-        ("visit_hour_bucket", 0.6, 2.0),
-        ("night_visit_flag", 0.5, 0.1),
-        ("resident_visit_frequency", 0.4, 1.0),
+        ("visit_hour_bucket", 0.7, 0.1),
+        ("night_visit_flag", 0.6, 0.1),
+        ("guard_intervalidation_time", 0.5, 3.0),
+        ("resident_intervisit_time", 0.4, 2.0),
         ("hour_of_day", 0.3, 8.0),
     ]
     sample = [
@@ -500,7 +500,7 @@ def test_case_spider_plot_ranks_by_instance_weight_not_sample():
                             "visitor_specific",
                             0.2,
                             [
-                                _fc("visitor_weekly_frequency", 4.0, 0.9),
+                                _fc("visit_interarrival_time", 4.0, 0.9),
                                 _fc("hour_of_day", 8.0, 0.1),
                             ],
                         )
@@ -519,7 +519,7 @@ def test_case_spider_plot_ranks_by_instance_weight_not_sample():
                         "visitor_specific",
                         0.7,
                         [
-                            _fc("visitor_weekly_frequency", 5.0, 0.1),
+                            _fc("visit_interarrival_time", 5.0, 0.1),
                             _fc("hour_of_day", 22.0, 0.9),
                         ],
                     )
@@ -531,18 +531,18 @@ def test_case_spider_plot_ranks_by_instance_weight_not_sample():
         instance,
         sample,
         feature_max_values={
-            "visitor_weekly_frequency": 10.0,
+            "visit_interarrival_time": 10.0,
             "hour_of_day": 22.0,
         },
     )
     names = [p.feature_name for p in overview.spider_plot]
-    assert names == ["hour_of_day", "visitor_weekly_frequency"]
-    hour, weekly = overview.spider_plot
+    assert names == ["hour_of_day", "visit_interarrival_time"]
+    hour, interarrival = overview.spider_plot
     assert hour.weight == pytest.approx(0.9)
     assert hour.instance_value == pytest.approx(22.0)
     assert hour.normal_value == pytest.approx(8.0)
-    assert weekly.weight == pytest.approx(0.1)
-    assert weekly.normal_value == pytest.approx(4.0)
+    assert interarrival.weight == pytest.approx(0.1)
+    assert interarrival.normal_value == pytest.approx(4.0)
 
 
 def test_case_results_from_db_payload_maps_score_and_severity():

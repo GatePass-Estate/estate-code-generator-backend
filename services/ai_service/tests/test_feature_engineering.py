@@ -99,9 +99,10 @@ async def test_resident_scope_uses_focal_hour():
         ctx,
     )
     assert "resident_time_since_last_visit" not in feats
-    assert feats["visit_interarrival_time"] == pytest.approx(62.0)
+    assert feats["resident_intervisit_time"] == pytest.approx(62.0)
+    assert "visit_interarrival_time" not in feats
     assert "hour_of_day" not in feats
-    assert feats["resident_visit_frequency"] > 0
+    assert "resident_visit_frequency" not in feats
     assert "visitor_total_visits" not in feats
     assert "time_since_last_visit" not in feats
 
@@ -120,7 +121,7 @@ async def test_engineer_only_invokes_keys_for_scope():
         ctx,
     )
     assert set(feats.keys()) == {
-        "guard_night_validation_frequency",
+        "guard_intervalidation_time",
         "guard_night_validation_share",
     }
     assert feats["guard_night_validation_share"] == 0.0
@@ -152,9 +153,7 @@ async def test_guard_night_validation_share_counts_night_rows():
         ctx,
     )
     assert feats["guard_night_validation_share"] == pytest.approx(0.5)
-    assert feats["guard_night_validation_frequency"] == pytest.approx(
-        1.0 / (30.0 / 7.0)
-    )
+    assert feats["guard_intervalidation_time"] == pytest.approx(35.0)
 
 
 @pytest.mark.asyncio
