@@ -88,6 +88,8 @@ class GuestService:
                 request.gender,
                 request.relationship,
                 request.guest_phone_number,
+                request.email,
+                request.is_subordinate,
             ]
         ):
             raise HTTPException(status_code=400, detail="No fields to update")

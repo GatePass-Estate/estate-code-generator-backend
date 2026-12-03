@@ -63,8 +63,11 @@ class GuestRepository:
             "guest_phone_number": request.guest_phone_number,
             "gender": request.gender,
             "relationship": request.relationship,
+            "is_subordinate": request.is_subordinate,
             "is_deleted": False,
         }
+        if request.email is not None:
+            payload["email"] = request.email
 
         url = self.guests_endpoint
         response = await self.client.async_post(url, json_data=payload)
@@ -108,6 +111,10 @@ class GuestRepository:
             payload["gender"] = data.gender.value
         if data.relationship is not None:
             payload["relationship"] = data.relationship
+        if data.email is not None:
+            payload["email"] = data.email
+        if data.is_subordinate is not None:
+            payload["is_subordinate"] = data.is_subordinate
 
         url = f"{self.guests_endpoint}/{guest_id}"
         response = await self.client.async_patch(url, json_data=payload)
