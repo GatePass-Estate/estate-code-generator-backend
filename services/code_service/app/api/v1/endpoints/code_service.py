@@ -28,6 +28,7 @@ from app.schemas.code_service import (
     GetResponseVisitor,
     ListResponse,
     Receiver,
+    ShareCodeResponse,
 )
 from app.services.code_service import (
     CodeService as Service,
@@ -64,6 +65,7 @@ def get_service(
 async def generate(
     receiver: str,
     request: CreateRequestVisitor | CreateRequestResident,
+    background_tasks: BackgroundTasks,
     service: Service = Depends(get_service),
     current_user: dict = Depends(get_current_user),
     auth_token: str | None = Depends(auth_token_from_request),
@@ -117,12 +119,36 @@ async def generate(
         )
 
     try:
-        return await service.generate(
+        result = await service.generate(
             request=request,
             receiver=receiver,
             user_details=user_details,
             auth_token=auth_token,
         )
+
+        if (
+            isinstance(request, CreateRequestVisitor)
+            and request.send_code_to_email
+            and request.guest_email
+        ):
+            background_tasks.add_task(
+                fire_notify,
+                {
+                    "type": "GUEST_CODE_SENT",
+                    "title": "Your access code",
+                    "body": (f"Your access code is: " f"{result.hashed_code}"),
+                    "recipient_emails": [request.guest_email],
+                    "metadata": {
+                        "visitor_name": (request.visitor_fullname),
+                        "code": result.hashed_code,
+                        "valid_until": result.valid_until,
+                        "additional_note": (request.additional_note),
+                        "estate_id": str(request.estate_id),
+                    },
+                },
+            )
+
+        return result
     except HTTPException:
         raise
     except ScheduleError as e:
@@ -548,6 +574,84 @@ async def freeze_code(
         )
         raise HTTPException(
             status_code=500, detail="Internal server error"
+        ) from e
+
+
+@router.post(
+    "/{code}/share",
+    response_model=ShareCodeResponse,
+    status_code=status.HTTP_200_OK,
+    responses={
+        500: {"description": "Internal server error"},
+        404: {"description": "Item not found"},
+        400: {"description": "Share limit reached"},
+        200: {"description": "Code shared via email"},
+    },
+    description="Share a visitor access code via email (max 3 times).",
+)
+async def share_code(
+    code: str,
+    background_tasks: BackgroundTasks,
+    service: Service = Depends(get_service),
+    current_user: dict = Depends(get_current_user),
+) -> ShareCodeResponse:
+    user_details = await get_user_details(
+        service.ahttp_client, current_user["id"]
+    )
+    requester_role = current_user["role"]
+
+    if not check_status(user_details):
+        raise HTTPException(
+            status_code=403,
+            detail="Your account is not verified yet.",
+        )
+
+    if not await check_permission(
+        service.ahttp_client,
+        requester_role,
+        "can_generate_code",
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="You are not authorized to share codes.",
+        )
+
+    try:
+        result = await service.share_code_via_email(
+            code=code,
+            user_details=user_details,
+        )
+
+        background_tasks.add_task(
+            fire_notify,
+            {
+                "type": "GUEST_CODE_SENT",
+                "title": "Your access code",
+                "body": (f"Your access code is: " f"{result['hashed_code']}"),
+                "recipient_emails": [result["guest_email"]],
+                "metadata": {
+                    "visitor_name": (result["visitor_name"]),
+                    "code": result["hashed_code"],
+                    "valid_until": (result["valid_until"]),
+                    "additional_note": (result.get("additional_note")),
+                    "estate_id": str(result["estate_id"]),
+                },
+            },
+        )
+
+        return ShareCodeResponse(
+            shared=True,
+            email_share_count=result["email_share_count"],
+        )
+    except NotFoundError as e:
+        raise HTTPException(status_code=404, detail=f"{e}") from e
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.exception("Error sharing code via email")
+        raise HTTPException(
+            status_code=500,
+            detail="Internal server error",
         ) from e
 
 

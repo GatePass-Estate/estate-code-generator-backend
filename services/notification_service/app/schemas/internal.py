@@ -1,6 +1,13 @@
 from typing import Any, Dict, List, Optional
 
-from pydantic import UUID4, BaseModel, ConfigDict, Field, model_validator
+from pydantic import (
+    UUID4,
+    BaseModel,
+    ConfigDict,
+    EmailStr,
+    Field,
+    model_validator,
+)
 
 from app.schemas.notification import NotificationType
 
@@ -15,7 +22,8 @@ class InternalNotifyRequest(BaseModel):
     """
     Request body for POST /api/v1/internal/notify.
 
-    Exactly one of recipient_user_ids or fan_out must be provided.
+    Exactly one of recipient_user_ids, fan_out, or recipient_emails
+    must be provided.
     """
 
     type: NotificationType = Field(..., description="Notification type")
@@ -34,14 +42,24 @@ class InternalNotifyRequest(BaseModel):
             "(mutually exclusive with recipient_user_ids)"
         ),
     )
+    recipient_emails: Optional[List[EmailStr]] = Field(
+        None,
+        description=(
+            "Send email-only notification to external addresses "
+            "(e.g. guest code delivery)"
+        ),
+    )
 
     @model_validator(mode="after")
     def validate_recipients(self) -> "InternalNotifyRequest":
         has_users = bool(self.recipient_user_ids)
         has_fanout = self.fan_out is not None
-        if has_users == has_fanout:
+        has_emails = bool(self.recipient_emails)
+        total = sum([has_users, has_fanout, has_emails])
+        if total != 1:
             raise ValueError(
-                "Exactly one of recipient_user_ids or fan_out must be provided"
+                "Exactly one of recipient_user_ids, fan_out, "
+                "or recipient_emails must be provided"
             )
         return self
 

@@ -12,14 +12,14 @@ from app.pipeline.analysis_manager import (
 
 
 def test_history_confidence_zero_when_matched_below_minimum():
-    assert history_confidence(matched=0, eligible=5) == 0.0
-    assert history_confidence(matched=1, eligible=5) == 0.0
-    assert history_confidence(matched=4, eligible=20) == 0.0
+    assert history_confidence(matched=0, eligible=40) == 0.0
+    assert history_confidence(matched=1, eligible=40) == 0.0
+    assert history_confidence(matched=29, eligible=40) == 0.0
 
 
 def test_history_confidence_increases_with_matched_and_eligible():
-    low = history_confidence(matched=5, eligible=20)
-    high = history_confidence(matched=10, eligible=10)
+    low = history_confidence(matched=30, eligible=40)
+    high = history_confidence(matched=30, eligible=30)
     assert 0.0 < low < high <= 1.0
 
 

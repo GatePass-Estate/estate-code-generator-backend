@@ -8,6 +8,7 @@ from app.repositories.estate import EstateRepository
 from app.repositories.household import HouseholdRepository
 from app.repositories.admin_management import AdminRepository
 from app.repositories.user_documents import UserDocumentsRepository
+from app.repositories.estate_settings import EstateSettingsRepository
 from app.services.user import UserService
 from app.services.admin_management import AdminManagementService
 from app.services.auth import get_current_user
@@ -23,6 +24,7 @@ def _get_admin_service(
     household_repo = HouseholdRepository(ahttp_client)
     admin_repo = AdminRepository(ahttp_client)
     docs_repo = UserDocumentsRepository(ahttp_client)
+    estate_settings_repo = EstateSettingsRepository(ahttp_client)
 
     user_service = UserService(
         user_repo, estate_repo, household_repo, admin_repo
@@ -32,6 +34,7 @@ def _get_admin_service(
         user_service=user_service,
         estate_repository=estate_repo,
         docs_repository=docs_repo,
+        estate_settings_repository=estate_settings_repo,
     )
 
 

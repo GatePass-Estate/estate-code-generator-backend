@@ -593,6 +593,11 @@ async def list_guests(
     relationship: Optional[str] = Query(
         None, description="Filter by relationship with resident"
     ),
+    email: Optional[str] = Query(None, description="Filter by guest email"),
+    is_subordinate: Optional[bool] = Query(
+        None,
+        description="Filter by subordinate status",
+    ),
     from_date: Optional[str] = Query(
         None, description="Filter by creation date (from) - ISO format"
     ),
@@ -642,6 +647,8 @@ async def list_guests(
             guest_phone_number=guest_phone_number,
             guest_gender=guest_gender,
             relationship=relationship,
+            email=email,
+            is_subordinate=is_subordinate,
             from_date=from_date_obj,
             to_date=to_date_obj,
             page=page,

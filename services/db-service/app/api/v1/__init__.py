@@ -36,6 +36,15 @@ from app.api.v1.endpoints.user_profile.broadcast_reads import (
 from app.api.v1.endpoints.user_profile.broadcasts import (
     router as broadcasts_router,
 )
+from app.api.v1.endpoints.user_profile.estate_settings import (
+    router as estatesettings_router,
+)
+from app.api.v1.endpoints.user_profile.registration_links import (
+    router as registrationlinks_router,
+)
+from app.api.v1.endpoints.user_profile.pending_registrations import (
+    router as pendingregistrations_router,
+)
 from app.api.v1.endpoints.user_profile.estates import router as estates_router
 from app.api.v1.endpoints.user_profile.guests import (
     router as guests_router,
@@ -183,6 +192,24 @@ api_router.include_router(
     residentdeparturelog_router,
     prefix="/userprofile/residentdeparturelog",
     tags=["ResidentDepartureLog"],
+)
+
+api_router.include_router(
+    estatesettings_router,
+    prefix="/userprofile/estatesettings",
+    tags=["EstateSettings"],
+)
+
+api_router.include_router(
+    registrationlinks_router,
+    prefix="/userprofile/registrationlinks",
+    tags=["RegistrationLinks"],
+)
+
+api_router.include_router(
+    pendingregistrations_router,
+    prefix="/userprofile/pendingregistrations",
+    tags=["PendingRegistrations"],
 )
 
 api_router.include_router(

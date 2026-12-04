@@ -433,6 +433,21 @@ class AccessCodeRepository:
             query = query.where(TableModel.user_id == request.user_id)
         if request.estate_id is not None:
             query = query.where(TableModel.estate_id == request.estate_id)
+        if request.security_id is not None:
+            # Only include access codes that have at least one
+            # residentlog validation by this security user.
+            validated_by = (
+                select(ResidentLogModel.id)
+                .where(
+                    func.lower(ResidentLogModel.hashed_code)
+                    == func.lower(TableModel.hashed_code),
+                    ResidentLogModel.is_deleted == False,  # noqa: E712
+                    ResidentLogModel.security_id == request.security_id,
+                )
+                .correlate(TableModel)
+                .exists()
+            )
+            query = query.where(validated_by)
         if request.from_date is not None:
             query = query.where(TableModel.created_at >= request.from_date)
         if request.to_date is not None:

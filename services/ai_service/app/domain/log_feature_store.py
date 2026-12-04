@@ -9,16 +9,161 @@ rows from polluting reference matrices after finetuning migrations.
 from __future__ import annotations
 
 import logging
+from collections.abc import Iterable
+from datetime import datetime, timezone
 from typing import Any
 from uuid import UUID
 
 from app.core.feature_config import active_feature_set_for_scope
+from app.domain.log_kind import LogKind
 from app.domain.scopes import AnalysisScope
 from app.core.spatial_anomaly_trace import trace
 
 logger = logging.getLogger(__name__)
 
+
 # ``AnalysisScope`` -> JSON column on ``core.logfeatureengineering``.
+def parse_anchor_log_id(value: Any) -> UUID | None:
+    """Parse a visitor/resident log row ``id`` field to UUID."""
+    if value is None:
+        return None
+    try:
+        return value if isinstance(value, UUID) else UUID(str(value))
+    except ValueError:
+        logger.warning("Skipping non-UUID log id %r", value)
+        return None
+
+
+def collect_slice_log_ids(
+    log_slices: Any,
+    scopes: Iterable[AnalysisScope],
+) -> list[UUID]:
+    """
+    Unique log ids appearing in per-scope analysis and history lookup slices.
+
+    Used to resolve ``is_anomalous`` before focal feature engineering.
+    """
+    seen: set[UUID] = set()
+    out: list[UUID] = []
+    for scope in scopes:
+        for rows in (
+            log_slices.rows_for_analysis_scope(scope),
+            log_slices.rows_for_history_lookup(scope),
+        ):
+            for row in rows:
+                lid = parse_anchor_log_id(row.get("id"))
+                if lid is None or lid in seen:
+                    continue
+                seen.add(lid)
+                out.append(lid)
+    return out
+
+
+def anomalous_anchor_ids_from_status_items(
+    items: list[dict[str, Any]],
+    log_kind: LogKind,
+) -> frozenset[UUID]:
+    """Log ids marked anomalous in a batch-status-lookup response."""
+    key = (
+        "visitor_log_id" if log_kind == LogKind.VISITOR else "resident_log_id"
+    )
+    out: set[UUID] = set()
+    for row in items:
+        if row.get("is_anomalous") is not True:
+            continue
+        lid = parse_anchor_log_id(row.get(key))
+        if lid is not None:
+            out.add(lid)
+    return frozenset(out)
+
+
+def _event_time_for_sort(rec: dict[str, Any]) -> datetime:
+    """Primary event timestamp for ordering log rows (UTC)."""
+    for key in ("visit_time", "access_time", "created_at"):
+        raw = rec.get(key)
+        if raw is None:
+            continue
+        if isinstance(raw, datetime):
+            ts = raw if raw.tzinfo else raw.replace(tzinfo=timezone.utc)
+            return ts
+        if isinstance(raw, str):
+            try:
+                ts = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+            except ValueError:
+                continue
+            return ts if ts.tzinfo else ts.replace(tzinfo=timezone.utc)
+    return datetime.min.replace(tzinfo=timezone.utc)
+
+
+def count_prior_log_rows(
+    rows: list[dict[str, Any]],
+    focal_record: dict[str, Any],
+    anomalous_log_ids: frozenset[UUID],
+) -> int:
+    """Prior log count in a slice after excluding anomalous rows (not including focal)."""
+    filtered = filter_log_rows_excluding_anomalous(
+        rows, focal_record, anomalous_log_ids
+    )
+    return len(previous_anchor_log_ids(filtered, focal_record))
+
+
+def trim_log_rows_to_prior_cap(
+    rows: list[dict[str, Any]],
+    focal_record: dict[str, Any],
+    anomalous_log_ids: frozenset[UUID],
+    *,
+    prior_cap: int,
+) -> list[dict[str, Any]]:
+    """
+    Keep the focal row and up to ``prior_cap`` chronologically prior rows.
+
+    Applied after the anomaly filter so slices stay within the scoring budget.
+    """
+    filtered = filter_log_rows_excluding_anomalous(
+        rows, focal_record, anomalous_log_ids
+    )
+    if prior_cap < 1 or not filtered:
+        return filtered
+    ordered = sorted(filtered, key=_event_time_for_sort)
+    focal_id = parse_anchor_log_id(focal_record.get("id"))
+    focal_s = None if focal_id is None else str(focal_id)
+    focal_idx = len(ordered) - 1
+    if focal_s is not None:
+        for i, row in enumerate(ordered):
+            rid = parse_anchor_log_id(row.get("id"))
+            if rid is not None and str(rid) == focal_s:
+                focal_idx = i
+                break
+    start = max(0, focal_idx - prior_cap)
+    return ordered[start : focal_idx + 1]
+
+
+def filter_log_rows_excluding_anomalous(
+    rows: list[dict[str, Any]],
+    focal_record: dict[str, Any],
+    anomalous_log_ids: frozenset[UUID],
+) -> list[dict[str, Any]]:
+    """
+    Drop prior log rows flagged anomalous in the feature store.
+
+    The focal anchor row is always retained.
+    """
+    if not anomalous_log_ids:
+        return list(rows)
+    focal_id = parse_anchor_log_id(focal_record.get("id"))
+    focal_s = None if focal_id is None else str(focal_id)
+    kept: list[dict[str, Any]] = []
+    for row in rows:
+        rid = parse_anchor_log_id(row.get("id"))
+        if focal_s is not None and rid is not None and str(rid) == focal_s:
+            kept.append(row)
+            continue
+        if rid is not None and rid in anomalous_log_ids:
+            continue
+        kept.append(row)
+    return kept
+
+
 FEATURE_JSON_COLUMN: dict[AnalysisScope, str] = {
     AnalysisScope.TEMPORAL: "features_temporal",
     AnalysisScope.VISITOR: "features_visitor_specific",
@@ -52,6 +197,15 @@ def previous_anchor_log_ids(
         except ValueError:
             logger.warning("Skipping non-UUID log id %r", rid)
     return out
+
+
+def cap_prior_log_ids_for_lookup(
+    log_ids: list[UUID], limit: int
+) -> list[UUID]:
+    """Keep the most recent ``limit`` prior anchors (list assumed chronological)."""
+    if limit < 1 or len(log_ids) <= limit:
+        return list(log_ids)
+    return log_ids[-limit:]
 
 
 def historical_vectors_for_scope(

@@ -454,8 +454,6 @@ async def send_login_new_device_email(
         first_name=first_name,
         instruction=details,
         instruction_is_html=True,
-        button_label="Secure My Account",
-        button_href=f"{_FRONTEND_BASE_URL}/settings/security",
     )
     await _send(subject, email, body)
 
@@ -548,8 +546,6 @@ async def send_two_fa_recovery_used_email(
         first_name=first_name,
         instruction=details,
         instruction_is_html=True,
-        button_label="Manage Security",
-        button_href=f"{_FRONTEND_BASE_URL}/settings/security",
     )
     await _send("A recovery code was used on your account", email, body)
 
@@ -566,8 +562,6 @@ async def send_role_promoted_email(
             f"{role_display}. "
             "Log in to access your new permissions."
         ),
-        button_label="Log In",
-        button_href=f"{_FRONTEND_BASE_URL}/auth/login",
     )
     await _send(
         _subject(f"You've been promoted to {role_display} on {estate_name}"),
@@ -623,8 +617,6 @@ async def send_incident_report_email(
             f'A new incident report titled "{incident_title}" has been '
             f"filed in {estate_name}. Please log in to review it."
         ),
-        button_label="View Report",
-        button_href=f"{_FRONTEND_BASE_URL}/incidents",
     )
     await _send(_subject(f"New incident report in {estate_name}"), email, body)
 
@@ -697,8 +689,6 @@ async def send_welcome_email(email: str, first_name: str) -> None:
             "access and stay updated on everything happening in your "
             "community."
         ),
-        button_label="Log In to GatePass",
-        button_href=f"{_FRONTEND_BASE_URL}/auth/login",
     )
     await _send("Welcome to GatePass, you're all set!", email, body)
 
@@ -799,8 +789,6 @@ async def send_community_reactivated_email(
             f"Your {label} has been reactivated. "
             "All logins and GatePass activity are now restored."
         ),
-        button_label="Log In",
-        button_href=f"{_FRONTEND_BASE_URL}/auth/login",
     )
     await _send(f"Your {label} has been reactivated", email, body)
 
@@ -819,8 +807,6 @@ async def send_subscription_grace_period_email(
             "Please renew your subscription to avoid any interruption."
         ),
         instruction_is_html=True,
-        button_label="Renew Subscription",
-        button_href=f"{_FRONTEND_BASE_URL}/settings/subscription",
     )
     await _send(
         "Action required: your GatePass subscription payment is overdue",
@@ -841,8 +827,6 @@ async def send_subscription_expired_email(email: str, first_name: str) -> None:
             "in your community."
         ),
         instruction_is_html=True,
-        button_label="Renew Subscription",
-        button_href=f"{_FRONTEND_BASE_URL}/settings/subscription",
     )
     await _send("Your GatePass subscription has expired", email, body)
 
@@ -930,6 +914,50 @@ async def send_user_feedback_email(
         instruction_is_html=True,
     )
     await _send(subject, settings.FEEDBACK_RECIPIENT_EMAIL, html_body)
+
+
+async def send_guest_code_email(
+    email: str,
+    visitor_name: str,
+    code: str,
+    valid_until: str,
+    additional_note: str | None = None,
+) -> None:
+    """Send the generated access code directly to a guest's email."""
+    # Format the raw UTC timestamp (e.g. "2026-12-01 14:30:00.000+0000")
+    # into a human-friendly WAT display.
+    try:
+        dt = datetime.strptime(
+            valid_until, "%Y-%m-%d %H:%M:%S.%f%z"
+        ).astimezone(_WAT)
+        valid_until_display = dt.strftime("%d %b %Y, %I:%M %p WAT")
+    except ValueError:
+        valid_until_display = valid_until
+
+    note_block = ""
+    if additional_note:
+        note_block = (
+            f"<br><b>Note from resident:</b> {_text_to_html(additional_note)}"
+        )
+    details = (
+        "You have been invited to visit via GatePass. "
+        "Please present the access code below to security on arrival."
+        f"<br><br>"
+        f"<b>Access Code:</b> {_esc(code)}<br>"
+        f"<b>Valid Until:</b> {_esc(valid_until_display)}"
+        f"{note_block}"
+    )
+    body = _build_email(
+        heading="Your Access Code",
+        first_name=_esc(visitor_name),
+        instruction=details,
+        instruction_is_html=True,
+    )
+    await _send(
+        _subject("Your GatePass Access Code"),
+        email,
+        body,
+    )
 
 
 async def dispatch_email(
@@ -1087,8 +1115,6 @@ async def dispatch_email(
                 f"{days_left} {day_word}. Please ensure your payment method "
                 "is up to date to avoid any interruption in service."
             ),
-            button_label="Manage Subscription",
-            button_href=f"{_FRONTEND_BASE_URL}/settings/subscription",
         )
         await _send("Your GatePass subscription is renewing soon", email, body)
     elif notification_type == NotificationType.AI_GRANT_RENEWAL_REMINDER:
@@ -1107,8 +1133,6 @@ async def dispatch_email(
                 "Please ensure your payment method is up to date to "
                 "continue using AI features without interruption."
             ),
-            button_label="Manage Subscription",
-            button_href=f"{_FRONTEND_BASE_URL}/settings/subscription",
         )
         await _send("Your GatePass AI grant is renewing soon", email, body)
     elif notification_type == NotificationType.AI_GRANT_GRACE_PERIOD:
@@ -1123,8 +1147,6 @@ async def dispatch_email(
                 "Please renew to avoid any interruption."
             ),
             instruction_is_html=True,
-            button_label="Renew Now",
-            button_href=f"{_FRONTEND_BASE_URL}/settings/subscription",
         )
         await _send(
             "Action required: your GatePass AI grant payment is overdue",
@@ -1139,8 +1161,6 @@ async def dispatch_email(
                 "Your GatePass AI grant has expired. AI features have been "
                 "suspended for your community. Renew now to restore access."
             ),
-            button_label="Renew Now",
-            button_href=f"{_FRONTEND_BASE_URL}/settings/subscription",
         )
         await _send("Your GatePass AI grant has expired", email, body)
     elif notification_type == NotificationType.AI_GRANT_PAYMENT_FAILED:
@@ -1152,10 +1172,16 @@ async def dispatch_email(
                 "AI grant. Please update your payment method to continue "
                 "using AI features."
             ),
-            button_label="Update Payment Method",
-            button_href=f"{_FRONTEND_BASE_URL}/settings/subscription",
         )
         await _send("Payment failed for your GatePass AI grant", email, body)
+    elif notification_type == NotificationType.GUEST_CODE_SENT:
+        await send_guest_code_email(
+            email=email,
+            visitor_name=metadata.get("visitor_name", "Guest"),
+            code=metadata.get("code", ""),
+            valid_until=metadata.get("valid_until", ""),
+            additional_note=metadata.get("additional_note"),
+        )
     else:
         logger.warning(
             "No email handler for notification type %s", notification_type

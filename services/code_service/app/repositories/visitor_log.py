@@ -39,8 +39,10 @@ class VisitorLogRepository:
         *,
         user_id: UUID4 | str | None = None,
         estate_id: UUID4 | str | None = None,
+        security_id: UUID4 | str | None = None,
         from_date: datetime | None = None,
         to_date: datetime | None = None,
+        is_subordinate: bool | None = None,
         page: int = 1,
         limit: int = 20,
     ) -> dict:
@@ -67,10 +69,14 @@ class VisitorLogRepository:
             params["user_id"] = str(user_id)
         if estate_id is not None:
             params["estate_id"] = str(estate_id)
+        if security_id is not None:
+            params["security_id"] = str(security_id)
         if from_date is not None:
             params["from_date"] = from_date.isoformat()
         if to_date is not None:
             params["to_date"] = to_date.isoformat()
+        if is_subordinate is not None:
+            params["is_subordinate"] = is_subordinate
         return await self.ahttp_client.async_get(self.endpoint, params=params)
 
     async def code_history(
@@ -79,6 +85,7 @@ class VisitorLogRepository:
         hashed_code: str,
         user_id: UUID4 | str | None = None,
         estate_id: UUID4 | str | None = None,
+        security_id: UUID4 | str | None = None,
         from_date: datetime | None = None,
         page: int = 1,
         limit: int = 20,
@@ -101,6 +108,8 @@ class VisitorLogRepository:
             params["user_id"] = str(user_id)
         if estate_id is not None:
             params["estate_id"] = str(estate_id)
+        if security_id is not None:
+            params["security_id"] = str(security_id)
         if from_date is not None:
             params["from_date"] = from_date.isoformat()
         return await self.ahttp_client.async_get(self.endpoint, params=params)

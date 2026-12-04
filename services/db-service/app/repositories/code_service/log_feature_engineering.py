@@ -16,6 +16,7 @@ from app.models.code_service.prediction_result import (
 )
 from app.schemas.code_service.log_feature_engineering import (
     BatchLookupRequest,
+    LogFeatureStatusRecord,
     LogKind,
     StoredFeatureRecord,
     UpsertRequest,
@@ -70,6 +71,38 @@ class LogFeatureEngineeringRepository:
         except SQLAlchemyError as e:
             logger.exception("batch_lookup log feature engineering")
             raise DatabaseError("Database error in batch_lookup") from e
+
+    async def batch_status_lookup(
+        self, request: BatchLookupRequest
+    ) -> list[LogFeatureStatusRecord]:
+        """Return ``is_anomalous`` for each log id that has a feature-store row."""
+        if not request.log_ids:
+            return []
+        ids = [UUID(str(x)) for x in request.log_ids]
+        if request.log_kind == LogKind.VISITOR:
+            col = TableModel.visitor_log_id
+        else:
+            col = TableModel.resident_log_id
+        try:
+            q = select(TableModel).where(
+                TableModel.is_deleted == False,  # noqa: E712
+                TableModel.anomaly_type == request.anomaly_type,
+                TableModel.log_kind == request.log_kind,
+                col.in_(ids),
+            )
+            result = await self.session.execute(q)
+            rows = result.scalars().all()
+            return [
+                LogFeatureStatusRecord(
+                    visitor_log_id=r.visitor_log_id,
+                    resident_log_id=r.resident_log_id,
+                    is_anomalous=bool(r.is_anomalous),
+                )
+                for r in rows
+            ]
+        except SQLAlchemyError as e:
+            logger.exception("batch_status_lookup log feature engineering")
+            raise DatabaseError("Database error in batch_status_lookup") from e
 
     async def upsert(self, request: UpsertRequest) -> tuple[UUID, UUID | None]:
         """

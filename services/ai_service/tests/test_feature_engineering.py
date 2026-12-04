@@ -99,9 +99,10 @@ async def test_resident_scope_uses_focal_hour():
         ctx,
     )
     assert "resident_time_since_last_visit" not in feats
-    assert feats["visit_interarrival_time"] == pytest.approx(62.0)
+    assert feats["resident_intervisit_time"] == pytest.approx(62.0)
+    assert "visit_interarrival_time" not in feats
     assert "hour_of_day" not in feats
-    assert feats["resident_visit_frequency"] > 0
+    assert "resident_visit_frequency" not in feats
     assert "visitor_total_visits" not in feats
     assert "time_since_last_visit" not in feats
 
@@ -120,7 +121,7 @@ async def test_engineer_only_invokes_keys_for_scope():
         ctx,
     )
     assert set(feats.keys()) == {
-        "guard_night_validation_frequency",
+        "guard_intervalidation_time",
         "guard_night_validation_share",
     }
     assert feats["guard_night_validation_share"] == 0.0
@@ -152,9 +153,7 @@ async def test_guard_night_validation_share_counts_night_rows():
         ctx,
     )
     assert feats["guard_night_validation_share"] == pytest.approx(0.5)
-    assert feats["guard_night_validation_frequency"] == pytest.approx(
-        1.0 / (30.0 / 7.0)
-    )
+    assert feats["guard_intervalidation_time"] == pytest.approx(35.0)
 
 
 @pytest.mark.asyncio
@@ -188,6 +187,63 @@ async def test_temporal_scope_only_focal_clock_features():
     }
     assert feats["hour_of_day"] == 23.0
     assert feats["night_visit_flag"] == 1.0
+
+
+def test_cap_prior_log_ids_for_lookup():
+    from uuid import uuid4
+
+    from app.domain.log_feature_store import cap_prior_log_ids_for_lookup
+
+    ids = [uuid4() for _ in range(60)]
+    capped = cap_prior_log_ids_for_lookup(ids, 50)
+    assert capped == ids[-50:]
+
+
+def test_trim_log_rows_caps_priors_keeps_focal():
+    from uuid import uuid4
+
+    from app.domain.log_feature_store import trim_log_rows_to_prior_cap
+
+    focal_id = uuid4()
+    focal = {"id": str(focal_id), "visit_time": "2026-04-12T12:00:00+00:00"}
+    rows = [
+        {
+            "id": str(uuid4()),
+            "visit_time": "2026-04-01T10:00:00+00:00",
+        }
+        for _ in range(40)
+    ]
+    rows.append(focal)
+    trimmed = trim_log_rows_to_prior_cap(
+        rows, focal, frozenset(), prior_cap=30
+    )
+    assert len(trimmed) == 31
+    assert trimmed[-1]["id"] == str(focal_id)
+
+
+def test_filter_log_rows_excludes_anomalous_keeps_focal():
+    from uuid import uuid4
+
+    from app.domain.log_feature_store import (
+        filter_log_rows_excluding_anomalous,
+    )
+
+    focal_id = uuid4()
+    bad_id = uuid4()
+    ok_id = uuid4()
+    focal = {"id": str(focal_id)}
+    rows = [
+        {"id": str(ok_id)},
+        {"id": str(bad_id)},
+        {"id": str(focal_id)},
+    ]
+    filtered = filter_log_rows_excluding_anomalous(
+        rows, focal, frozenset({bad_id})
+    )
+    ids = {r["id"] for r in filtered}
+    assert str(bad_id) not in ids
+    assert str(ok_id) in ids
+    assert str(focal_id) in ids
 
 
 def test_historical_vectors_skip_anomalous_rows():

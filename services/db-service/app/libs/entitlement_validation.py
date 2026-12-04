@@ -6,6 +6,10 @@ from typing import Any, Mapping
 
 __all__ = ["validate_entitlements"]
 
+ALLOWED_DURATION_DAYS: dict[str, tuple[int, ...]] = {
+    "extended_historical_record": (90, 180, 365),
+}
+
 
 def validate_entitlements(
     entitlements: Mapping[str, Any],
@@ -54,6 +58,13 @@ def validate_entitlements(
                 raise ValueError(
                     f"Entitlement '{key}' must be >= 0, got {value}"
                 )
+            if limit_type == "duration_days" and key in ALLOWED_DURATION_DAYS:
+                allowed = ALLOWED_DURATION_DAYS[key]
+                if value not in allowed:
+                    raise ValueError(
+                        f"Entitlement '{key}' must be one of "
+                        f"{allowed}, got {value}"
+                    )
         else:
             raise ValueError(
                 f"Unknown limit_type '{limit_type}' for service_key '{key}'"

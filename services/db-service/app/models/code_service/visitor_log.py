@@ -1,6 +1,15 @@
 import logging
 
-from sqlalchemy import Column, DateTime, Enum, ForeignKey, String, func
+from sqlalchemy import (
+    Boolean,
+    Column,
+    DateTime,
+    Enum,
+    ForeignKey,
+    String,
+    Text,
+    func,
+)
 from sqlalchemy.dialects.postgresql import UUID
 
 from app.models.base import BaseModelDB
@@ -87,4 +96,15 @@ class VisitorLog(BaseModelDB):
         nullable=False,
         server_default=func.timezone("UTC", func.now()),
         doc="UTC Timestamp of visit validation",
+    )
+    additional_note = Column(
+        type_=Text,
+        nullable=True,
+        doc="Optional note from the resident about this visit",
+    )
+    is_subordinate = Column(
+        Boolean,
+        nullable=False,
+        server_default="false",
+        doc="Whether this visit was by a subordinate (internal guest)",
     )

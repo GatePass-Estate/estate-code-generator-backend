@@ -105,6 +105,14 @@ class VisitorLogBase(BaseModel):
     visit_time: datetime = Field(
         ..., description="Timestamp of visitor validation"
     )
+    additional_note: str | None = Field(
+        default=None,
+        description="Optional note from the resident about this visit",
+    )
+    is_subordinate: bool = Field(
+        default=False,
+        description="Whether this visit was by a subordinate (internal guest)",
+    )
 
     model_config = model_config
 
@@ -208,6 +216,14 @@ class UpdateRequest(BaseModel):
 
     visit_time: datetime | None = Field(
         default=None, description="Timestamp of visitor validation"
+    )
+    additional_note: str | None = Field(
+        default=None,
+        description="Optional note from the resident about this visit",
+    )
+    is_subordinate: bool | None = Field(
+        default=None,
+        description="Whether this visit was by a subordinate (internal guest)",
     )
 
     model_config = model_config
@@ -322,6 +338,9 @@ class SearchRequest(BaseSearchRequest):
     )
     visit_time: datetime | None = Field(
         default=None, description="Time when the workflow was deployed"
+    )
+    is_subordinate: bool | None = Field(
+        default=None, description="Filter by subordinate status"
     )
 
 

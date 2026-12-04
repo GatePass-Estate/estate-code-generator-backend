@@ -467,6 +467,8 @@ class CodeServiceRepository:
                     )
                 code = generate_unique_code()
                 visit_data["hashed_code"] = code
+                if visit_data.get("send_code_to_email"):
+                    visit_data["email_share_count"] = 1
                 data = {"hashed_code": code, "visit_data": visit_data}
                 response = await ahttp_client.async_post(
                     cache_url, json_data=data
@@ -876,6 +878,12 @@ class CodeServiceRepository:
                     "security_id": user_details.get("id"),
                     "visit_time": datetime.now(timezone.utc).isoformat(),
                 }
+                if record.get("additional_note"):
+                    visitlog_data["additional_note"] = record.get(
+                        "additional_note"
+                    )
+                if record.get("is_subordinate"):
+                    visitlog_data["is_subordinate"] = True
                 try:
                     db_url = (
                         f"{settings.DB_SERVICE_URL}api/v1/"
@@ -1079,6 +1087,54 @@ class CodeServiceRepository:
             result.is_valid,
         )
         return result
+
+    async def share_code_via_email(
+        self,
+        code: str,
+        user_details: dict | None = None,
+    ) -> dict:
+        """
+        Share a visitor code via email.
+
+        Checks ownership, enforces max 3 shares, increments the
+        counter in cache, and returns share metadata for the
+        caller to fire the notification. Uses the guest email
+        stored at code creation time.
+        """
+        record = await self._authorize_visitor_code_owner(code, user_details)
+
+        guest_email = record.get("guest_email")
+        if not guest_email:
+            raise HTTPException(
+                status_code=400,
+                detail="No guest email was provided "
+                "when this code was created.",
+            )
+
+        current_count = record.get("email_share_count", 0)
+        if current_count >= 3:
+            raise HTTPException(
+                status_code=400,
+                detail="Maximum email shares (3) reached " "for this code",
+            )
+
+        share_url = (
+            f"{settings.CACHE_SERVICE_URL}api/v1/cacheservice"
+            f"/cachehandler/{code}/share-email"
+        )
+        response = await self.ahttp_client.async_patch(share_url)
+
+        return {
+            "email_share_count": response.get(
+                "email_share_count", current_count + 1
+            ),
+            "visitor_name": record.get("visitor_fullname"),
+            "hashed_code": record.get("hashed_code", code),
+            "valid_until": record.get("valid_until"),
+            "additional_note": record.get("additional_note"),
+            "estate_id": record.get("estate_id"),
+            "guest_email": guest_email,
+        }
 
     async def update_resident_code(
         self, user_id: UUID4, user_details: dict | None = None

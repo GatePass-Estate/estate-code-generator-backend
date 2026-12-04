@@ -48,13 +48,17 @@ class Settings(BaseSettings):
 
     # --- Spatial ensemble history-confidence (app/pipeline/analysis_manager.py) ---
     #: Reference depth treated as a "full" 30-day cohort per scope.
-    SPATIAL_EXPECTED_REFERENCE_CAP: int = 10
+    SPATIAL_EXPECTED_REFERENCE_CAP: int = 30
     #: Minimum stored vectors required before a scope contributes (else weight 0).
-    SPATIAL_MIN_MATCHED_TO_SCORE: int = 5
+    SPATIAL_MIN_MATCHED_TO_SCORE: int = 30
     #: Floor on history-confidence when matched >= MIN (0 = fully exclude thin scopes).
     SPATIAL_HISTORY_CONFIDENCE_FLOOR: float = 0.0
-    #: Max prior log rows fetched per analysis scope (scope-specific search filters).
-    SPATIAL_SCOPE_HISTORY_LIMIT: int = 40
+    #: Per-scope log rows fetched from db-service (then filtered / trimmed).
+    SPATIAL_SCOPE_HISTORY_LIMIT: int = 100
+    #: Max non-anomalous prior rows kept per scope slice after filter (focal retained).
+    SPATIAL_REFERENCE_PRIOR_CAP: int = 40
+    #: Max prior log ids sent to feature-store batch-lookup per scope.
+    SPATIAL_FEATURE_STORE_BATCH_LOOKUP_LIMIT: int = 50
     #: Print payload / feature-engineering / history trace to stdout.
     SPATIAL_ANOMALY_PAYLOAD_DEBUG: bool = (
         os.getenv("SPATIAL_ANOMALY_PAYLOAD_DEBUG", "").lower()

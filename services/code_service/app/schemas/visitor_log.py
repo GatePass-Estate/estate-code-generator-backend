@@ -77,6 +77,14 @@ class VisitorLogEntry(BaseModel):
             "Whether the visitor code is expired or no longer in cache"
         ),
     )
+    additional_note: str | None = Field(
+        default=None,
+        description="Optional note from the resident about this visit",
+    )
+    is_subordinate: bool = Field(
+        default=False,
+        description="Whether this visit was by a subordinate",
+    )
 
     model_config = model_config
 

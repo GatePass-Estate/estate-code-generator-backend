@@ -63,8 +63,11 @@ class GuestRepository:
             "guest_phone_number": request.guest_phone_number,
             "gender": request.gender,
             "relationship": request.relationship,
+            "is_subordinate": request.is_subordinate,
             "is_deleted": False,
         }
+        if request.email is not None:
+            payload["email"] = request.email
 
         url = self.guests_endpoint
         response = await self.client.async_post(url, json_data=payload)
@@ -108,6 +111,10 @@ class GuestRepository:
             payload["gender"] = data.gender.value
         if data.relationship is not None:
             payload["relationship"] = data.relationship
+        if data.email is not None:
+            payload["email"] = data.email
+        if data.is_subordinate is not None:
+            payload["is_subordinate"] = data.is_subordinate
 
         url = f"{self.guests_endpoint}/{guest_id}"
         response = await self.client.async_patch(url, json_data=payload)
@@ -150,6 +157,8 @@ class GuestRepository:
             guest_phone_number=response.get("guest_phone_number"),
             gender=response["gender"],
             relationship=response["relationship"],
+            email=response.get("email"),
+            is_subordinate=response.get("is_subordinate", False),
             created_at=response["created_at"],
             updated_at=response.get("updated_at"),
             is_deleted=response.get("is_deleted", False),
@@ -208,6 +217,10 @@ class GuestRepository:
             params["gender"] = request.gender.value
         if request.relationship:
             params["relationship"] = request.relationship
+        if request.email:
+            params["email"] = request.email
+        if request.is_subordinate is not None:
+            params["is_subordinate"] = request.is_subordinate
         if request.from_date:
             params["from_date"] = request.from_date.isoformat()
         if request.to_date:
@@ -244,6 +257,8 @@ class GuestRepository:
                 guest_phone_number=item.get("guest_phone_number"),
                 gender=item["gender"],
                 relationship=item["relationship"],
+                email=item.get("email"),
+                is_subordinate=item.get("is_subordinate", False),
                 created_at=item["created_at"],
                 updated_at=item.get("updated_at"),
                 is_deleted=item.get("is_deleted", False),

@@ -1,6 +1,6 @@
 import logging
 
-from sqlalchemy import Column, String, Enum, ForeignKey
+from sqlalchemy import Boolean, Column, String, Enum, ForeignKey
 from sqlalchemy.dialects.postgresql import UUID
 from app.models.base import BaseModelDB
 from app.schemas.user_profile.guests import Gender
@@ -39,3 +39,5 @@ class Guests(BaseModelDB):
         nullable=False,
     )
     relationship = Column(String, nullable=False)
+    email = Column(String, nullable=True)
+    is_subordinate = Column(Boolean, nullable=False, server_default="false")

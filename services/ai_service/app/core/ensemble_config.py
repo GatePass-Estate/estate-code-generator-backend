@@ -71,22 +71,18 @@ _SCOPE_FEATURE_BASE_WEIGHTS: dict[AnalysisScope, dict[str, float]] = {
     AnalysisScope.VISITOR: {
         feat.RELATIONSHIP_TRANSITION: 1.4,
         feat.VISIT_INTERARRIVAL_TIME: 0.6,
-        feat.VISITOR_WEEKLY_FREQUENCY: 0.6,
     },
     AnalysisScope.RESIDENT: {
-        feat.VISIT_INTERARRIVAL_TIME: 0.6,
-        feat.RESIDENT_VISIT_FREQUENCY: 0.6,
+        feat.RESIDENT_INTERVISIT_TIME: 0.6,
     },
     AnalysisScope.SECURITY: {
-        feat.GUARD_NIGHT_VALIDATION_FREQUENCY: 1.6,
+        feat.GUARD_INTERVALIDATION_TIME: 0.6,
         feat.GUARD_NIGHT_VALIDATION_SHARE: 1.7,
     },
     AnalysisScope.ESTATE_WIDE: {
         feat.GUARD_NIGHT_VALIDATION_SHARE: 1.5,
-        feat.VISITOR_WEEKLY_FREQUENCY: 0.6,
-        feat.RESIDENT_VISIT_FREQUENCY: 0.6,
         feat.VISIT_INTERARRIVAL_TIME: 0.6,
-        feat.GUARD_NIGHT_VALIDATION_FREQUENCY: 1.4,
+        feat.GUARD_INTERVALIDATION_TIME: 0.6,
     },
 }
 

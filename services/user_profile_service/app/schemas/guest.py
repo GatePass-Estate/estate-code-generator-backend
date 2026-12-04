@@ -2,6 +2,7 @@ from datetime import datetime
 from enum import Enum
 from pydantic import (
     BaseModel,
+    EmailStr,
     Field,
     UUID4,
     ConfigDict,
@@ -62,6 +63,14 @@ class RegisterGuestRequest(BaseModel):
 
     relationship: str = Field(..., description="Relationship with guest")
 
+    email: EmailStr | None = Field(
+        None, description="Email address of the guest"
+    )
+    is_subordinate: bool = Field(
+        default=False,
+        description="Whether this guest is a subordinate",
+    )
+
     @field_serializer("resident_id")
     def serialize_resident_id(self, value: UUID4) -> str:
         return str(value) if value else None
@@ -109,6 +118,12 @@ class UpdateGuestRequest(BaseModel):
     gender: Optional[Gender] = Field(None, description="Gender of the guest")
     relationship: Optional[str] = Field(
         None, description="Relationship with guest", min_length=1
+    )
+    email: EmailStr | None = Field(
+        None, description="Email address of the guest"
+    )
+    is_subordinate: Optional[bool] = Field(
+        None, description="Whether this guest is a subordinate"
     )
 
     model_config = model_config
@@ -161,6 +176,13 @@ class GetGuestResponse(BaseModel):
         None, description="Guest's phone number"
     )
     relationship: str = Field(..., description="Relationship with Guest")
+    email: EmailStr | None = Field(
+        None, description="Email address of the guest"
+    )
+    is_subordinate: bool = Field(
+        default=False,
+        description="Whether this guest is a subordinate",
+    )
     created_at: datetime = Field(..., description="Creation timestamp")
     updated_at: Optional[datetime] = Field(
         None, description="Last update timestamp"
@@ -220,6 +242,12 @@ class SearchGuestRequest(BaseModel):
         None, description="Resident who saved the guest"
     )
     gender: Optional[Gender] = Field(None, description="Gender of guest")
+    email: EmailStr | None = Field(
+        None, description="Email address of the guest"
+    )
+    is_subordinate: Optional[bool] = Field(
+        None, description="Filter by subordinate status"
+    )
     from_date: Optional[datetime] = Field(
         None, description="Filter by creation date (from)"
     )

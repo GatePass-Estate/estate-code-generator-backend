@@ -3,7 +3,7 @@ name: Deploy to Staging
 on:
   push:
     branches:
-      - phase-2
+      - phase-2.1
 
 jobs:
   deploy:
@@ -17,5 +17,5 @@ jobs:
           key: ${{ secrets.STAGING_SSH_KEY }}
           script: |
             cd ${{ secrets.STAGING_APP_DIR }}
-            git pull origin phase-2
+            git pull origin phase-2.1
             make build-staging

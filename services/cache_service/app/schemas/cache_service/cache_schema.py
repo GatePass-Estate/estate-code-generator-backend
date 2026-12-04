@@ -20,6 +20,7 @@ __all__ = [
     "GetResponse",
     "ExtendResponse",
     "FreezeResponse",
+    "ShareEmailResponse",
 ]
 
 # Shared configuration for the pydantic models
@@ -153,6 +154,22 @@ class VisitorData(BaseModel):
         default=None,
         description="Optional daily validity window (time-of-day only)",
     )
+    additional_note: str | None = Field(
+        default=None,
+        description="Optional note for security (e.g. 'technician leaving with wires')",
+    )
+    is_subordinate: bool = Field(
+        default=False,
+        description=("Whether this visitor is a subordinate (internal guest)"),
+    )
+    guest_email: str | None = Field(
+        default=None,
+        description="Guest email address for sharing the code",
+    )
+    email_share_count: int = Field(
+        default=0,
+        description="Number of times the code has been shared via email",
+    )
 
     model_config = model_config
 
@@ -249,6 +266,17 @@ class FreezeResponse(BaseModel):
     frozen: bool = Field(..., description="Current frozen state")
     is_valid: bool = Field(
         ..., description="Whether the code is valid after the toggle"
+    )
+
+    model_config = model_config
+
+
+class ShareEmailResponse(BaseModel):
+    """Response returned after incrementing the email share count."""
+
+    hashed_code: str = Field(..., description="Visitor's access code")
+    email_share_count: int = Field(
+        ..., description="Updated email share count"
     )
 
     model_config = model_config

@@ -68,6 +68,17 @@ class ResidentLogService:
         )
         return resolve_estate_log_scope(requester, permissions)
 
+    @staticmethod
+    def _resolve_security_scope(requester: dict) -> str | None:
+        """Return the requester's ID if they are security, else None.
+
+        Security personnel should only see logs they validated.
+        Admins and root see all logs.
+        """
+        if requester.get("role") == "security":
+            return requester["id"]
+        return None
+
     async def _apply_retention(
         self,
         estate_id: str | None,
@@ -258,8 +269,10 @@ class ResidentLogService:
         effective_from = await self._apply_retention(
             estate_scope, from_date, requester, auth_token=auth_token
         )
+        security_scope = self._resolve_security_scope(requester)
         result = await self.repository.unique_history(
             estate_id=estate_scope,
+            security_id=security_scope,
             from_date=effective_from,
             to_date=to_date,
             page=page,
@@ -286,9 +299,11 @@ class ResidentLogService:
         effective_from = await self._apply_retention(
             estate_scope, None, requester, auth_token=auth_token
         )
+        security_scope = self._resolve_security_scope(requester)
         result = await self.repository.code_history(
             hashed_code=hashed_code,
             estate_id=estate_scope,
+            security_id=security_scope,
             from_date=effective_from,
             page=page,
             limit=limit,

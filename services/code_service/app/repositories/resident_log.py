@@ -44,6 +44,7 @@ class ResidentLogRepository:
         *,
         user_id: UUID4 | str | None = None,
         estate_id: UUID4 | str | None = None,
+        security_id: UUID4 | str | None = None,
         from_date: datetime | None = None,
         to_date: datetime | None = None,
         page: int = 1,
@@ -82,6 +83,8 @@ class ResidentLogRepository:
             params["user_id"] = str(user_id)
         if estate_id is not None:
             params["estate_id"] = str(estate_id)
+        if security_id is not None:
+            params["security_id"] = str(security_id)
         if from_date is not None:
             params["from_date"] = from_date.isoformat()
         if to_date is not None:
@@ -97,6 +100,7 @@ class ResidentLogRepository:
         hashed_code: str,
         user_id: UUID4 | str | None = None,
         estate_id: UUID4 | str | None = None,
+        security_id: UUID4 | str | None = None,
         from_date: datetime | None = None,
         page: int = 1,
         limit: int = 20,
@@ -126,6 +130,8 @@ class ResidentLogRepository:
             params["user_id"] = str(user_id)
         if estate_id is not None:
             params["estate_id"] = str(estate_id)
+        if security_id is not None:
+            params["security_id"] = str(security_id)
         if from_date is not None:
             params["from_date"] = from_date.isoformat()
         return await self.ahttp_client.async_get(self.endpoint, params=params)

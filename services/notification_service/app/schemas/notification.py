@@ -11,6 +11,7 @@ model_config = ConfigDict(
 
 class NotificationType(str, Enum):
     GUEST_CODE_USED = "GUEST_CODE_USED"
+    GUEST_CODE_SENT = "GUEST_CODE_SENT"
     RESIDENT_CODE_USED = "RESIDENT_CODE_USED"
     BROADCAST_HIGH = "BROADCAST_HIGH"
     BROADCAST_MEDIUM = "BROADCAST_MEDIUM"
@@ -54,6 +55,8 @@ class NotificationType(str, Enum):
     AI_GRANT_GRACE_PERIOD_ADMIN = "AI_GRANT_GRACE_PERIOD_ADMIN"
     AI_GRANT_EXPIRED = "AI_GRANT_EXPIRED"
     AI_GRANT_PAYMENT_FAILED = "AI_GRANT_PAYMENT_FAILED"
+    # Self-registration
+    REGISTRATION_PENDING = "REGISTRATION_PENDING"
 
 
 # Types for which user preferences are ignored — always delivered
@@ -90,6 +93,7 @@ MANDATORY_TYPES: set[NotificationType] = {
     NotificationType.AI_GRANT_GRACE_PERIOD_ADMIN,
     NotificationType.AI_GRANT_EXPIRED,
     NotificationType.AI_GRANT_PAYMENT_FAILED,
+    NotificationType.REGISTRATION_PENDING,
 }
 
 # Types that do NOT create an in-app notification row.
@@ -106,6 +110,8 @@ NO_IN_APP_TYPES: set[NotificationType] = {
     # notifications table — push/email only here.
     NotificationType.BROADCAST_HIGH,
     NotificationType.BROADCAST_MEDIUM,
+    # Guest code sent — recipient is an external email, not a system user
+    NotificationType.GUEST_CODE_SENT,
 }
 
 # Types that send email by default
@@ -161,7 +167,16 @@ PUSH_TYPES: set[NotificationType] = {
     NotificationType.AI_GRANT_GRACE_PERIOD_ADMIN,
     NotificationType.AI_GRANT_EXPIRED,
     NotificationType.AI_GRANT_PAYMENT_FAILED,
+    NotificationType.REGISTRATION_PENDING,
 }
+
+
+class GuestCodeSentMeta(BaseModel):
+    visitor_name: str
+    code: str
+    valid_until: str
+    additional_note: str | None = None
+    estate_id: str
 
 
 class GuestCodeUsedMeta(BaseModel):

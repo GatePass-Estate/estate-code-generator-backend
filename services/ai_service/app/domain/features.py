@@ -21,11 +21,13 @@ VISITOR_WEEKLY_FREQUENCY = "visitor_weekly_frequency"
 
 # Resident-level
 RESIDENT_VISIT_FREQUENCY = "resident_visit_frequency"
+RESIDENT_INTERVISIT_TIME = "resident_intervisit_time"
 
 # Security / guard
 GUARD_TOTAL_VALIDATIONS = "guard_total_validations"
 GUARD_NIGHT_VALIDATIONS = "guard_night_validations"
 GUARD_NIGHT_VALIDATION_FREQUENCY = "guard_night_validation_frequency"
+GUARD_INTERVALIDATION_TIME = "guard_intervalidation_time"
 GUARD_NIGHT_VALIDATION_SHARE = "guard_night_validation_share"
 
 # Relationship
