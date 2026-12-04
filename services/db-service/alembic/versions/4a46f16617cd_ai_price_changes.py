@@ -20,10 +20,10 @@ down_revision: Union[str, None] = "6f4d1396f36f"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
-_FEATURE_KEYS = (
+_FEATURE_KEYS = [
     "access_anomaly_detection_tier_2",
     "incident_report_summary_tier_2",
-)
+]
 _NEW_PRICE = 400_000  # ₦4,000 in kobo
 _OLD_PRICE = 650_000  # ₦6,500 in kobo
 
@@ -36,7 +36,7 @@ def upgrade() -> None:
             " SET feature_unit_price = :new_price"
             " WHERE ai_feature_id IN ("
             "   SELECT id FROM core.ai_feature"
-            "   WHERE feature_key IN :keys"
+            "   WHERE feature_key = ANY(:keys)"
             " )"
         ),
         {"new_price": _NEW_PRICE, "keys": _FEATURE_KEYS},
@@ -51,7 +51,7 @@ def downgrade() -> None:
             " SET feature_unit_price = :old_price"
             " WHERE ai_feature_id IN ("
             "   SELECT id FROM core.ai_feature"
-            "   WHERE feature_key IN :keys"
+            "   WHERE feature_key = ANY(:keys)"
             " )"
         ),
         {"old_price": _OLD_PRICE, "keys": _FEATURE_KEYS},

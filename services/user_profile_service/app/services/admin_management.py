@@ -2,6 +2,7 @@ from fastapi import HTTPException
 
 from app.repositories.admin_management import AdminRepository
 from app.repositories.estate import EstateRepository
+from app.repositories.estate_settings import EstateSettingsRepository
 from app.repositories.user_documents import UserDocumentsRepository
 from gatepass_rbac import require_estate_membership
 from app.schemas.user import Role, UpdateUserRequest
@@ -19,11 +20,13 @@ class AdminManagementService:
         user_service: UserService | None = None,
         estate_repository: EstateRepository | None = None,
         docs_repository: UserDocumentsRepository | None = None,
+        estate_settings_repository: EstateSettingsRepository | None = None,
     ):
         self.repository = admin_repository
         self._user_service = user_service
         self._estate_repository = estate_repository
         self._docs_repository = docs_repository
+        self._estate_settings_repository = estate_settings_repository
 
     async def create_admin(self, admin_data: dict) -> dict:
         """
@@ -95,17 +98,28 @@ class AdminManagementService:
             detail="You can only promote users from your own estate.",
         )
 
-        active_id = await self._docs_repository.get_active_by_user_and_type(
-            user_id, "id_card"
-        )
-        if not active_id:
-            raise HTTPException(
-                status_code=400,
-                detail=(
-                    "User must have an approved ID card "
-                    "before being promoted to admin."
-                ),
+        require_kyc = True
+        if self._estate_settings_repository:
+            settings = await self._estate_settings_repository.get_by_estate_id(
+                str(user.estate_id)
             )
+            if settings is not None:
+                require_kyc = settings.get("require_kyc", True)
+
+        if require_kyc:
+            active_id = (
+                await self._docs_repository.get_active_by_user_and_type(
+                    user_id, "id_card"
+                )
+            )
+            if not active_id:
+                raise HTTPException(
+                    status_code=400,
+                    detail=(
+                        "User must have an approved ID card "
+                        "before being promoted to admin."
+                    ),
+                )
 
         await self._user_service.update_user(
             user_id, UpdateUserRequest(role=Role.ADMIN)
