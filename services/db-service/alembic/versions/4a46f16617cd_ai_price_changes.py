@@ -24,8 +24,8 @@ _FEATURE_KEYS = (
     "access_anomaly_detection_tier_2",
     "incident_report_summary_tier_2",
 )
-_NEW_PRICE = 4000
-_OLD_PRICE = 6500
+_NEW_PRICE = 400_000  # ₦4,000 in kobo
+_OLD_PRICE = 650_000  # ₦6,500 in kobo
 
 
 def upgrade() -> None:
