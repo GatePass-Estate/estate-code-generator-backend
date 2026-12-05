@@ -261,6 +261,14 @@ class GetResponseVisitor(VisitorData):
         default=None,
         description="Optional note from the resident about this visit",
     )
+    guest_email: str | None = Field(
+        default=None,
+        description="Guest email address for sharing the code",
+    )
+    email_share_count: int = Field(
+        default=0,
+        description="Number of times the code has been shared via email",
+    )
     prediction_result_id: UUID4 | None = Field(
         default=None,
         description=(
