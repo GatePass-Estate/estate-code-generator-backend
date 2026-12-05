@@ -75,7 +75,8 @@ steps:
       - --cpu=2
       - --port=8080
       - --timeout=300
-      - --no-cpu-throttling
+      - --cpu-throttling
+      - --cpu-boost
       - --allow-unauthenticated
       - --add-cloudsql-instances=${_PROJECT_ID}:${_REGION}:gatepass-db
       - --service-account=db-service-sa@${_PROJECT_ID}.iam.gserviceaccount.com

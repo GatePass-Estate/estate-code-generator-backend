@@ -515,6 +515,8 @@ class VisitorLogRepository:
                             "hashed_code": mapping["hashed_code"],
                             "security_id": mapping["security_id"],
                             "visit_time": mapping["visit_time"],
+                            "additional_note": mapping.get("additional_note"),
+                            "is_subordinate": mapping["is_subordinate"],
                             "usage_count": mapping["usage_count"],
                         }
                     )

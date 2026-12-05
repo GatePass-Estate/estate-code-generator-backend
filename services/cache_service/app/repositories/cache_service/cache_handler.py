@@ -581,6 +581,14 @@ class CacheHandlerRepository:
                             enriched["extended"] = False
                         if "frozen" not in enriched:
                             enriched["frozen"] = False
+                        if "additional_note" not in enriched:
+                            enriched["additional_note"] = None
+                        if "is_subordinate" not in enriched:
+                            enriched["is_subordinate"] = False
+                        if "guest_email" not in enriched:
+                            enriched["guest_email"] = None
+                        if "email_share_count" not in enriched:
+                            enriched["email_share_count"] = 0
 
                         enriched["receiver"] = Receiver.VISITOR
                         items.append(GetResponse.model_validate(enriched))
@@ -651,6 +659,14 @@ class CacheHandlerRepository:
                 record["extended"] = False
             if "frozen" not in record:
                 record["frozen"] = False
+            if "additional_note" not in record:
+                record["additional_note"] = None
+            if "is_subordinate" not in record:
+                record["is_subordinate"] = False
+            if "guest_email" not in record:
+                record["guest_email"] = None
+            if "email_share_count" not in record:
+                record["email_share_count"] = 0
             record["receiver"] = Receiver.VISITOR
             return GetResponse.model_validate(record, from_attributes=True)
         except NotFoundError as e:
