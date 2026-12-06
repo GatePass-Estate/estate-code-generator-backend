@@ -31,9 +31,10 @@ class Severity(StrEnum):
 
 
 class UserType(StrEnum):
-    """Guest (visitor log) vs resident-side prediction row."""
+    """Guest, subordinate (internal guest), or resident-side row."""
 
     GUEST = "guest"
+    SUBORDINATE = "subordinate"
     RESIDENT = "resident"
 
 
@@ -134,7 +135,10 @@ class CaseDemographicResponse(BaseModel):
     user_type: UserType
     user_id: UUID4 | None = Field(
         default=None,
-        description="Resident user id for the display picture; null for guests.",
+        description=(
+            "Resident user id for the display picture; "
+            "null for guests and subordinates."
+        ),
     )
     total_entries: int = 0
     average_entry_per_week: float = 0.0
