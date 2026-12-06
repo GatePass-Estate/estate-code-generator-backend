@@ -9,6 +9,7 @@ from app.libs.http_handler import AsyncHttpHandler, get_http_handler
 from app.libs.notify import fire_notify
 from gatepass_rbac import (
     check_permission,
+    require_admin,
     require_roles,
 )
 from app.repositories.admin_management import AdminRepository
@@ -259,24 +260,22 @@ async def assign_primary_admin(
             status_code=403, detail="You are not authorized to assign admins."
         )
 
+    # Non-root admins always operate on their own estate
+    if requester_role != "root":
+        estate_id = current_user.get("estate_id")
+        if not estate_id:
+            raise HTTPException(
+                status_code=403,
+                detail="You are not assigned to any estate.",
+            )
+
     estate_repository = EstateRepository(ahttp_client)
     user_repository = UserRepository(ahttp_client)
     admin_repository = AdminRepository(ahttp_client)
     service = EstateService(estate_repository, user_repository)
     admin_service = AdminManagementService(admin_repository)
 
-    # Validate admin access unless root user
     requester_id = current_user["id"]
-    if requester_role != "root":
-        has_access = await service.validate_admin_access(
-            requester_id, estate_id
-        )
-        if not has_access:
-            raise HTTPException(
-                status_code=403,
-                detail="You are not authorized to modify this estate.",
-            )
-
     response = await admin_service.get_admin_from_user_id(admin_id)
     if not response:
         raise HTTPException(
@@ -631,19 +630,22 @@ async def get_estate(
     """Get estate details by ID."""
     requester_role = current_user["role"]
 
+    require_admin(
+        requester_role, detail="You are not authorized to view this estate."
+    )
+
+    # Non-root admins always see their own estate regardless of path param
+    if requester_role != "root":
+        estate_id = current_user.get("estate_id")
+        if not estate_id:
+            raise HTTPException(
+                status_code=403,
+                detail="You are not assigned to any estate.",
+            )
+
     estate_repository = EstateRepository(ahttp_client)
     user_repository = UserRepository(ahttp_client)
     service = EstateService(estate_repository, user_repository)
-
-    # Validate admin access unless root user
-    if requester_role != "root":
-        user_id = current_user["id"]
-        has_access = await service.validate_admin_access(user_id, estate_id)
-        if not has_access:
-            raise HTTPException(
-                status_code=403,
-                detail="You are not authorized to view this estate.",
-            )
 
     return await service.get_estate(estate_id)
 
