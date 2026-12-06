@@ -312,45 +312,6 @@ class EstateService:
             raise HTTPException(status_code=404, detail="User not found")
         return str(user.estate_id)
 
-    async def validate_admin_access(
-        self, admin_id: str, estate_id: str
-    ) -> bool:
-        """
-        Validates if an admin has access to manage a specific estate.
-
-        Args:
-            admin_id (str): The admin user ID.
-            estate_id (str): The estate ID.
-
-        Returns:
-            bool: True if admin has access, False otherwise.
-
-        Raises:
-            HTTPException: If admin or estate not found.
-        """
-        # Check if admin exists and is active
-        admin = await self.user_repository.get_user_by_id(admin_id)
-        if not admin or not admin.status:
-            raise HTTPException(
-                status_code=404, detail="Admin not found or not active"
-            )
-
-        # Check if admin has admin role
-        if admin.role not in ("primary_admin",):
-            return False
-
-        # Check if estate exists
-        estate = await self.estate_repository.get_estate_by_id(estate_id)
-        if not estate or estate.is_deleted:
-            raise HTTPException(status_code=404, detail="Estate not found")
-
-        # For admin role, check if they are assigned to this estate
-        # This checks if the admin is the primary admin of the estate
-        if str(estate.primary_admin_id) == str(admin_id):
-            return True
-
-        return False
-
     async def check_estate_exists(self, estate_id: str) -> bool:
         """
         Checks if an estate exists and is not deleted.
