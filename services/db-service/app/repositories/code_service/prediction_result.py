@@ -95,14 +95,34 @@ def _or_clauses(clauses: list):
     return or_(*clauses)
 
 
+def _row_user_type(record, mapping) -> UserType:
+    """Guest, subordinate visitor, or resident-side row."""
+    if record.visitor_log_id is None:
+        return UserType.RESIDENT
+    if mapping["visitor_is_subordinate"]:
+        return UserType.SUBORDINATE
+    return UserType.GUEST
+
+
 def _user_type_clause(user_types: list[UserType] | None):
-    """OR guest (has visitor log) and/or resident-role resident-log rows."""
+    """OR guest, subordinate, and/or resident-role resident-log rows."""
     if not user_types:
         return None
     selected = set(user_types)
     clauses = []
-    if UserType.GUEST in selected:
+    guest = UserType.GUEST in selected
+    subordinate = UserType.SUBORDINATE in selected
+    if guest and subordinate:
         clauses.append(TableModel.visitor_log_id.isnot(None))
+    elif guest:
+        clauses.append(
+            and_(
+                TableModel.visitor_log_id.isnot(None),
+                VisitorLog.is_subordinate.is_(False),
+            )
+        )
+    elif subordinate:
+        clauses.append(VisitorLog.is_subordinate.is_(True))
     if UserType.RESIDENT in selected:
         clauses.append(
             and_(
@@ -341,6 +361,7 @@ class PredictionResultRepository:
             select(
                 TableModel,
                 VisitorLog.gender.label("visitor_gender"),
+                VisitorLog.is_subordinate.label("visitor_is_subordinate"),
                 VisitorLog.visitor_fullname.label("visitor_fullname"),
                 VisitorLog.hashed_code.label("visitor_code"),
                 VisitorLog.visit_time.label("visitor_time"),
@@ -425,7 +446,7 @@ class PredictionResultRepository:
             id=record.id,
             created_at=record.created_at,
             prediction_type=record.prediction_type,
-            user_type=UserType.GUEST if is_guest else UserType.RESIDENT,
+            user_type=_row_user_type(record, mapping),
             gender=gender_raw,
             display_name=name,
             final_score=score_f,
@@ -767,7 +788,7 @@ class PredictionResultRepository:
             return CaseDemographicResponse(
                 prediction_id=record.id,
                 display_name=name,
-                user_type=(UserType.GUEST if is_guest else UserType.RESIDENT),
+                user_type=_row_user_type(record, _mapping),
                 user_id=user_id,
                 total_entries=total,
                 average_entry_per_week=avg,
@@ -862,7 +883,7 @@ class PredictionResultRepository:
                 prediction_id=record.id,
                 created_at=record.created_at,
                 prediction_type=record.prediction_type,
-                user_type=(UserType.GUEST if is_guest else UserType.RESIDENT),
+                user_type=_row_user_type(record, _mapping),
                 display_name=name,
                 user_id=user_id,
                 result=record.result

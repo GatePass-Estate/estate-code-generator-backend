@@ -169,15 +169,17 @@ async def list_result_page_predictions(
 
     Severity is derived from ``final_score``: low below the ensemble
     anomalous threshold (default 0.74), medium from threshold to high min
-    (default 0.8), high >= high min. ``user_type=resident`` is role resident, admin, or
-    primary_admin (not security). ``gender`` matches visitor-log gender
-    for guests and user-profile gender for residents.
+    (default 0.8), high >= high min. ``user_type`` is guest (visitor log),
+    subordinate (visitor log with ``is_subordinate``), or resident (role
+    resident, admin, or primary_admin; not security). ``gender`` matches
+    visitor-log gender for guests and subordinates, and user-profile
+    gender for residents.
 
     Arguments:
         estate_id: Estate to list.
         severity: One or more of low, medium, high.
         gender: One or more of male, female, prefer_not_to_say.
-        user_type: One or more of guest, resident.
+        user_type: One or more of guest, subordinate, resident.
         sort_order: Sort by prediction time; default desc.
         from_date: Inclusive lower bound on prediction time.
         to_date: Inclusive upper bound on prediction time.
@@ -247,7 +249,8 @@ async def get_case_demographic(
 
     Returns name, user type, total log entries in the date window,
     average entries per week, resident ``user_id`` for the display
-    picture (null for guests), and cache flags for each summary tier.
+    picture (null for guests and subordinates), and cache flags for
+    each summary tier.
 
     Arguments:
         prediction_id: Selected prediction from the list.
