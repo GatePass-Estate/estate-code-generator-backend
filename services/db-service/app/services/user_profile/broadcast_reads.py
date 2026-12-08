@@ -5,6 +5,7 @@ from uuid import UUID
 from pydantic import UUID4
 from sqlalchemy.ext.asyncio import AsyncSession
 
+
 from app.repositories.user_profile.broadcast_reads import (
     BroadcastReadsRepository as Repository,
 )
@@ -15,6 +16,7 @@ from app.schemas.user_profile.broadcast_reads import (
     DismissRequest,
     ListResponse,
     SearchRequest,
+    ViewerListResponse,
 )
 from app.schemas.user_profile.notifications import UnreadCountResponse
 
@@ -59,3 +61,22 @@ class BroadcastReadsService:
     async def search(self, request: SearchRequest) -> ListResponse:
         """List broadcast read records filtered by broadcast_id / user_id."""
         return await self.repository.search(request=request)
+
+    async def get_viewers(
+        self,
+        broadcast_id: UUID,
+        sender_id: UUID,
+        role: str | None = None,
+        search: str | None = None,
+        page: int = 1,
+        limit: int = 20,
+    ) -> ViewerListResponse:
+        """Return users who have read a broadcast."""
+        return await self.repository.get_viewers(
+            broadcast_id=broadcast_id,
+            sender_id=sender_id,
+            role=role,
+            search=search,
+            page=page,
+            limit=limit,
+        )

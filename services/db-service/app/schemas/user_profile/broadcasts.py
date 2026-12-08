@@ -242,7 +242,12 @@ class GetResponse(SharedModel, BroadcastBase):
         attachment_url (str): Optional URL of the attachment.
         status (bool): Active/inactive status.
         expires_at (DateTime): UTC timestamp of expiration.
+        read_count (int): Number of users who have read this broadcast.
     """
+
+    read_count: int = Field(
+        default=0, description="Number of users who have read this broadcast"
+    )
 
 
 class SearchRequest(BaseSearchRequest):
