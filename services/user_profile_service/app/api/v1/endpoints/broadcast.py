@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException
+from typing import Optional
+
+from fastapi import APIRouter, Depends, HTTPException, Query
 
 from app.core.config import settings
 from gatepass_entitlement import (
@@ -24,6 +26,7 @@ from app.schemas.broadcast import (
     DismissAllResponse,
     UnreadBroadcastCountResponse,
     UpdateBroadcastRequest,
+    ViewerListResponse,
 )
 from app.services.auth import (
     auth_token_from_request,
@@ -131,6 +134,41 @@ async def get_broadcast(
         raise
     except Exception:
         logger.exception("Unexpected error fetching broadcast")
+        raise HTTPException(status_code=500, detail="Internal server error")
+
+
+@router.get(
+    "/{broadcast_id}/viewers",
+    response_model=ViewerListResponse,
+)
+async def get_broadcast_viewers(
+    broadcast_id: str,
+    role: Optional[str] = Query(
+        default=None, description="Filter viewers by role"
+    ),
+    search: Optional[str] = Query(
+        default=None, description="Search by name or role"
+    ),
+    page: int = 1,
+    limit: int = 20,
+    current_user: dict = Depends(get_current_user),
+    service: BroadcastService = Depends(_get_service),
+):
+    """List users who have read a broadcast (admin only)."""
+    try:
+        return await service.get_viewers(
+            broadcast_id,
+            requester_estate_id=(str(current_user.get("estate_id") or "")),
+            requester_role=current_user["role"],
+            role=role,
+            search=search,
+            page=page,
+            limit=limit,
+        )
+    except HTTPException:
+        raise
+    except Exception:
+        logger.exception("Unexpected error fetching viewers")
         raise HTTPException(status_code=500, detail="Internal server error")
 
 

@@ -13,6 +13,9 @@ __all__ = [
     "GetResponse",
     "ListResponse",
     "SearchRequest",
+    "SenderInfo",
+    "ViewerItem",
+    "ViewerListResponse",
 ]
 
 
@@ -120,3 +123,48 @@ class ListResponse(BaseListResponse):
     items: List[GetResponse] = Field(
         ..., description="List of broadcast read records"
     )
+
+
+class ViewerItem(BaseModel):
+    """A user who has read a broadcast."""
+
+    user_id: UUID4 = Field(..., description="User ID")
+    first_name: str = Field(..., description="User first name")
+    last_name: str = Field(..., description="User last name")
+    role: str = Field(..., description="User role")
+    read_at: datetime = Field(
+        ..., description="When the user read the broadcast"
+    )
+    is_sender: bool = Field(
+        False, description="Whether this user is the broadcast creator"
+    )
+
+    @field_serializer("user_id")
+    def serialize_user_id(self, value: UUID4) -> str:
+        return str(value)
+
+    model_config = model_config
+
+
+class SenderInfo(BaseModel):
+    """The broadcast creator."""
+
+    user_id: UUID4 = Field(..., description="Sender user ID")
+    first_name: str = Field(..., description="Sender first name")
+    last_name: str = Field(..., description="Sender last name")
+    role: str = Field(..., description="Sender role")
+
+    @field_serializer("user_id")
+    def serialize_user_id(self, value: UUID4) -> str:
+        return str(value)
+
+    model_config = model_config
+
+
+class ViewerListResponse(BaseListResponse):
+    """Paginated list of broadcast viewers."""
+
+    sender: Optional[SenderInfo] = Field(
+        None, description="Broadcast creator info"
+    )
+    items: List[ViewerItem] = Field(..., description="List of viewers")

@@ -25,6 +25,7 @@ from app.schemas.broadcast import (
     DismissAllResponse,
     UnreadBroadcastCountResponse,
     UpdateBroadcastRequest,
+    ViewerListResponse,
 )
 from app.schemas.estate import EstateType, SearchEstateRequest
 
@@ -331,6 +332,29 @@ class BroadcastService:
             user_id=user_id, estate_id=estate_id, roles=roles
         )
         return UnreadBroadcastCountResponse(count=count)
+
+    async def get_viewers(
+        self,
+        broadcast_id: str,
+        *,
+        requester_estate_id: Optional[str],
+        requester_role: str,
+        role: Optional[str] = None,
+        search: Optional[str] = None,
+        page: int = 1,
+        limit: int = 20,
+    ) -> ViewerListResponse:
+        """Return paginated list of users who read a broadcast."""
+        broadcast = await self.repo.get_by_id(broadcast_id)
+        self._assert_visible(broadcast, requester_estate_id, requester_role)
+        return await self.repo.get_viewers(
+            broadcast_id=broadcast_id,
+            sender_id=broadcast.sender_id,
+            role=role,
+            search=search,
+            page=page,
+            limit=limit,
+        )
 
     async def update(
         self,

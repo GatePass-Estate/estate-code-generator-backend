@@ -3,7 +3,7 @@ from typing import List
 from uuid import UUID
 
 from pydantic import UUID4
-from sqlalchemy import func, select, update
+from sqlalchemy import String, cast, func, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.exceptions import DatabaseError
 from app.models import BroadcastReads as TableModel
 from app.models import Broadcasts as BroadcastsModel
+from app.models import Users as UsersModel
 from app.schemas.user_profile.broadcast_reads import (
     CreateRequest,
     CreateResponse,
@@ -19,6 +20,9 @@ from app.schemas.user_profile.broadcast_reads import (
     GetResponse,
     ListResponse,
     SearchRequest,
+    SenderInfo,
+    ViewerItem,
+    ViewerListResponse,
 )
 from app.schemas.user_profile.notifications import UnreadCountResponse
 
@@ -269,5 +273,107 @@ class BroadcastReadsRepository:
             )
         except SQLAlchemyError as e:
             message = "Database error searching broadcast reads"
+            logger.exception(message)
+            raise DatabaseError(message) from e
+
+    async def get_viewers(
+        self,
+        broadcast_id: UUID,
+        sender_id: UUID,
+        role: str | None = None,
+        search: str | None = None,
+        page: int = 1,
+        limit: int = 20,
+    ) -> ViewerListResponse:
+        """
+        Return users who have read a broadcast, joined with user
+        details. Optionally filtered by role and/or text search.
+        """
+        try:
+            # Fetch sender info
+            sender_row = await self.session.execute(
+                select(
+                    UsersModel.id,
+                    UsersModel.first_name,
+                    UsersModel.last_name,
+                    UsersModel.role,
+                ).where(
+                    UsersModel.id == sender_id,
+                    UsersModel.is_deleted == False,  # noqa E712
+                )
+            )
+            sender_data = sender_row.one_or_none()
+            sender = None
+            if sender_data:
+                sender = SenderInfo(
+                    user_id=sender_data.id,
+                    first_name=sender_data.first_name,
+                    last_name=sender_data.last_name,
+                    role=sender_data.role,
+                )
+
+            # Build viewers query
+            query = (
+                select(
+                    TableModel.user_id,
+                    UsersModel.first_name,
+                    UsersModel.last_name,
+                    UsersModel.role,
+                    TableModel.read_at,
+                )
+                .join(
+                    UsersModel,
+                    TableModel.user_id == UsersModel.id,
+                )
+                .where(
+                    TableModel.broadcast_id == broadcast_id,
+                    TableModel.is_deleted == False,  # noqa E712
+                    UsersModel.is_deleted == False,  # noqa E712
+                )
+            )
+            if role is not None:
+                query = query.where(UsersModel.role == role)
+            if search is not None:
+                pattern = f"%{search.lower()}%"
+                query = query.where(
+                    func.concat(
+                        func.lower(UsersModel.first_name),
+                        " ",
+                        func.lower(UsersModel.last_name),
+                        " ",
+                        func.lower(cast(UsersModel.role, String)),
+                    ).like(pattern)
+                )
+
+            count_query = select(func.count()).select_from(query.subquery())
+            total = await self.session.scalar(count_query)
+
+            paginated = (
+                query.order_by(TableModel.read_at.desc())
+                .limit(limit)
+                .offset((page - 1) * limit)
+            )
+            rows = (await self.session.execute(paginated)).all()
+
+            items = [
+                ViewerItem(
+                    user_id=row.user_id,
+                    first_name=row.first_name,
+                    last_name=row.last_name,
+                    role=row.role,
+                    read_at=row.read_at,
+                    is_sender=(str(row.user_id) == str(sender_id)),
+                )
+                for row in rows
+            ]
+            return ViewerListResponse(
+                sender=sender,
+                items=items,
+                total=total,
+                page=page,
+                limit=limit,
+            )
+        except SQLAlchemyError as e:
+            message = "Database error fetching broadcast viewers"
             logger.exception(message)
             raise DatabaseError(message) from e
