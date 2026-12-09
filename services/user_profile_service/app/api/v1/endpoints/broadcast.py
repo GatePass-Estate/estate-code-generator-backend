@@ -11,6 +11,7 @@ from gatepass_entitlement import (
     ADMIN_BROADCAST_KEY,
     require_service_entitlement,
 )
+from gatepass_rbac import require_admin
 from app.libs.http_handler import AsyncHttpHandler, get_http_handler
 from app.repositories.broadcast import BroadcastRepository
 from app.repositories.estate import EstateRepository
@@ -117,6 +118,49 @@ async def list_broadcasts(
     )
 
 
+@router.get("/admin", response_model=BroadcastListResponse)
+async def admin_list_broadcasts(
+    priority: Optional[str] = Query(
+        default=None, description="Filter by priority (LOW, MEDIUM, HIGH)"
+    ),
+    category: Optional[str] = Query(
+        default=None, description="Filter by category (BROADCAST, AD)"
+    ),
+    audience: Optional[list[str]] = Query(
+        default=None, description="Filter by audience roles"
+    ),
+    search: Optional[str] = Query(
+        default=None,
+        description="Partial text search on title, message, category, audience",
+    ),
+    page: int = 1,
+    limit: int = 20,
+    current_user: dict = Depends(get_current_user),
+    service: BroadcastService = Depends(_get_service),
+) -> BroadcastListResponse:
+    """List all broadcasts for the estate (admin only, with filters)."""
+    require_admin(
+        current_user["role"],
+        detail="Only admins can access this endpoint.",
+    )
+    estate_id = str(current_user.get("estate_id") or "")
+    try:
+        return await service.admin_list(
+            estate_id=estate_id,
+            priority=priority,
+            category=category,
+            audience=audience,
+            search=search,
+            page=page,
+            limit=limit,
+        )
+    except HTTPException:
+        raise
+    except Exception:
+        logger.exception("Unexpected error listing broadcasts (admin)")
+        raise HTTPException(status_code=500, detail="Internal server error")
+
+
 @router.get("/{broadcast_id}", response_model=BroadcastItem)
 async def get_broadcast(
     broadcast_id: str,
@@ -155,6 +199,10 @@ async def get_broadcast_viewers(
     service: BroadcastService = Depends(_get_service),
 ):
     """List users who have read a broadcast (admin only)."""
+    require_admin(
+        current_user["role"],
+        detail="Only admins can view broadcast readers.",
+    )
     try:
         return await service.get_viewers(
             broadcast_id,

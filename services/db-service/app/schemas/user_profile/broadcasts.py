@@ -318,6 +318,12 @@ class SearchRequest(BaseSearchRequest):
         default=None,
         description=("When set, exclude broadcasts dismissed by this user"),
     )
+    search: Optional[str] = Field(
+        default=None,
+        description=(
+            "Partial text search across title, message, category, and audience"
+        ),
+    )
 
 
 class ListResponse(BaseListResponse):
