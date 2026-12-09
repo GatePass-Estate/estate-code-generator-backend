@@ -176,6 +176,7 @@ async def admin_get_broadcast(
         return await service.admin_get(
             broadcast_id,
             requester_estate_id=str(current_user.get("estate_id") or ""),
+            requester_role=current_user["role"],
         )
     except HTTPException:
         raise
@@ -319,6 +320,7 @@ async def update_broadcast(
             payload,
             requester_id=str(current_user["id"]),
             requester_role=current_user["role"],
+            requester_estate_id=str(current_user.get("estate_id") or ""),
         )
     except HTTPException:
         raise
@@ -343,6 +345,7 @@ async def delete_broadcast(
             broadcast_id,
             requester_id=str(current_user["id"]),
             requester_role=current_user["role"],
+            requester_estate_id=str(current_user.get("estate_id") or ""),
         )
     except HTTPException:
         raise
