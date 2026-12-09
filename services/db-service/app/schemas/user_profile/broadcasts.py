@@ -242,7 +242,12 @@ class GetResponse(SharedModel, BroadcastBase):
         attachment_url (str): Optional URL of the attachment.
         status (bool): Active/inactive status.
         expires_at (DateTime): UTC timestamp of expiration.
+        read_count (int): Number of users who have read this broadcast.
     """
+
+    read_count: int = Field(
+        default=0, description="Number of users who have read this broadcast"
+    )
 
 
 class SearchRequest(BaseSearchRequest):
@@ -312,6 +317,12 @@ class SearchRequest(BaseSearchRequest):
     exclude_dismissed_by_user_id: Optional[UUID4] = Field(
         default=None,
         description=("When set, exclude broadcasts dismissed by this user"),
+    )
+    search: Optional[str] = Field(
+        default=None,
+        description=(
+            "Partial text search across title, message, category, and audience"
+        ),
     )
 
 

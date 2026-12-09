@@ -8,6 +8,7 @@ from sqlalchemy.exc import NoResultFound, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import DatabaseError, NotFoundError, ValidationError
+from app.models import BroadcastReads as ReadsModel
 from app.models import Broadcasts as TableModel
 from app.schemas.user_profile.broadcasts import (
     CreateRequest,
@@ -262,7 +263,7 @@ class BroadcastsRepository:
 
     async def get(self, id: UUID4) -> GetResponse:
         """
-        Get an item by ID.
+        Get an item by ID, annotated with read_count.
 
         Arguments:
             id: The ID of the item to retrieve.
@@ -275,10 +276,13 @@ class BroadcastsRepository:
             NotFoundError: If the item with the provided ID is not found.
         """
         try:
-            # Get the record from the database
             record = await self._getitem(session=self.session, id=id)
-            # Convert the record to a GET schema model
-            return GetResponse.model_validate(record, from_attributes=True)
+            count = await self.session.scalar(
+                select(func.count()).where(ReadsModel.broadcast_id == id)
+            )
+            response = GetResponse.model_validate(record, from_attributes=True)
+            response.read_count = count or 0
+            return response
         except NotFoundError as e:
             message = "Record with ID %s not found" % id
             logger.exception(message)
@@ -359,26 +363,8 @@ class BroadcastsRepository:
             logger.exception(message)
             raise DatabaseError(message) from e
 
-    async def search(
-        self, request: SearchRequest, page: int = 1, limit: int = 20
-    ) -> ListResponse:
-        """
-        Filters items based on the provided search criteria and returns
-        a list of them meeting the criteria.
-
-        Arguments:
-            request: The request body for searching items.
-            page: The page number to retrieve.
-            limit: The max number of items per page.
-
-        Returns:
-            A ListResponse object containing all the items found from the table
-            which match the requested criteria.
-
-        Raises:
-            DatabaseError: If there's an error during the database operation.
-        """
-        # Create a query to get all records from the database.
+    def _build_search_filters(self, request: SearchRequest) -> Select:
+        """Build the filtered query for broadcast search."""
         query = select(TableModel).where(
             TableModel.is_deleted == False  # noqa E712
         )
@@ -405,7 +391,6 @@ class BroadcastsRepository:
                 == request.priority.value.lower()
             )
         if request.audience is not None:
-            # Filter broadcasts whose audience array overlaps the given list
             query = query.where(TableModel.audience.overlap(request.audience))
         if request.category is not None:
             query = query.where(
@@ -424,28 +409,75 @@ class BroadcastsRepository:
                 )
             )
         if request.exclude_dismissed_by_user_id is not None:
-            from app.models import BroadcastReads as ReadsModel  # noqa: PLC0415
-
             dismissed_subq = select(ReadsModel.broadcast_id).where(
                 ReadsModel.user_id == request.exclude_dismissed_by_user_id,
                 ReadsModel.is_dismissed.is_(True),
             )
             query = query.where(TableModel.id.not_in(dismissed_subq))
+        if request.search is not None:
+            pattern = f"%{request.search.lower()}%"
+            query = query.where(
+                or_(
+                    func.lower(TableModel.title).like(pattern),
+                    func.lower(TableModel.message).like(pattern),
+                    func.lower(cast(TableModel.category, String)).like(
+                        pattern
+                    ),
+                    cast(TableModel.audience, String).ilike(pattern),
+                )
+            )
         if request.from_date is not None:
             query = query.where(TableModel.created_at >= request.from_date)
         if request.to_date is not None:
             query = query.where(TableModel.created_at <= request.to_date)
+        return query
 
-        # Order the records by the created_at timestamp in descending order.
-        order_by = (TableModel.created_at.desc(),)
+    async def search(
+        self, request: SearchRequest, page: int = 1, limit: int = 20
+    ) -> ListResponse:
+        """
+        Filters items based on the provided search criteria and returns
+        a list of them meeting the criteria, annotated with read_count.
+        """
+        query = self._build_search_filters(request)
+
+        # Correlated subquery for read count
+        read_count_subq = (
+            select(func.count())
+            .where(ReadsModel.broadcast_id == TableModel.id)
+            .correlate(TableModel)
+            .scalar_subquery()
+            .label("read_count")
+        )
+
+        # Count total before pagination
+        count_query = select(func.count()).select_from(query.subquery())
+        total = await self.session.scalar(count_query)
+
+        # Paginated query with read_count annotation
+        annotated = (
+            query.add_columns(read_count_subq)
+            .order_by(TableModel.created_at.desc())
+            .limit(limit)
+            .offset((page - 1) * limit)
+        )
+
         try:
-            return await self._list(
-                query=query,
-                order_by=order_by,
+            rows = (await self.session.execute(annotated)).all()
+            items = []
+            for broadcast, read_count in rows:
+                item = GetResponse.model_validate(
+                    broadcast, from_attributes=True
+                )
+                item.read_count = read_count or 0
+                items.append(item)
+            return ListResponse(
+                items=items,
+                total=total,
                 page=page,
                 limit=limit,
             )
-        except DatabaseError as e:
+        except SQLAlchemyError as e:
             message = "Database error in searching for items"
             logger.exception(message)
             raise DatabaseError(message) from e

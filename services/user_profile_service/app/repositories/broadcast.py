@@ -18,6 +18,7 @@ from app.schemas.broadcast import (
     BroadcastUpdateResponse,
     DismissAllResponse,
     UpdateBroadcastRequest,
+    ViewerListResponse,
 )
 
 logger = logging.getLogger(__name__)
@@ -58,6 +59,7 @@ class BroadcastRepository:
         exclude_expired: Optional[bool] = None,
         include_global: Optional[bool] = None,
         exclude_dismissed_by_user_id: Optional[str] = None,
+        search: Optional[str] = None,
         page: int = 1,
         limit: int = 20,
     ) -> BroadcastListResponse:
@@ -80,6 +82,8 @@ class BroadcastRepository:
             params["exclude_dismissed_by_user_id"] = (
                 exclude_dismissed_by_user_id
             )
+        if search:
+            params["search"] = search
         parts = list(params.items())
         if audience:
             parts += [("audience", r) for r in audience]
@@ -151,10 +155,10 @@ class BroadcastRepository:
             [("user_id", user_id)]
             + [("broadcast_id", bid) for bid in broadcast_ids]
         )
-        url = f"{self.reads_endpoint}?{params}"
+        url = f"{self.reads_endpoint}/read-ids?{params}"
         response = await self.client.async_get(url)
-        items = response.get("items", []) if response else []
-        return {item["broadcast_id"] for item in items}
+        ids = response.get("ids", []) if response else []
+        return set(ids)
 
     async def unread_count(
         self, user_id: str, estate_id: str, roles: List[str]
@@ -166,3 +170,32 @@ class BroadcastRepository:
         url = f"{self.reads_endpoint}/unread-count?{params}"
         response = await self.client.async_get(url)
         return (response or {}).get("count", 0)
+
+    async def get_viewers(
+        self,
+        broadcast_id: str,
+        sender_id: str,
+        role: Optional[str] = None,
+        search: Optional[str] = None,
+        page: int = 1,
+        limit: int = 20,
+    ) -> ViewerListResponse:
+        params: dict = {
+            "sender_id": sender_id,
+            "page": page,
+            "limit": limit,
+        }
+        if role:
+            params["role"] = role
+        if search:
+            params["search"] = search
+        url = (
+            f"{self.reads_endpoint}/{broadcast_id}"
+            f"/viewers?{urlencode(params)}"
+        )
+        data = await self.client.async_get(url)
+        if not data:
+            return ViewerListResponse(
+                total=0, page=page, limit=limit, items=[]
+            )
+        return ViewerListResponse.model_validate(data)

@@ -18,6 +18,8 @@ __all__ = [
     "CreateBroadcastRequest",
     "BroadcastItem",
     "BroadcastListResponse",
+    "ViewerItem",
+    "ViewerListResponse",
     "UnreadBroadcastCountResponse",
 ]
 
@@ -136,6 +138,7 @@ class BroadcastItem(BaseModel):
     status: bool
     expires_at: Optional[datetime] = None
     is_read: bool = False
+    read_count: int = 0
     created_at: datetime
     updated_at: datetime
 
@@ -172,6 +175,34 @@ class BroadcastReadResponse(BaseModel):
 
 class DismissAllResponse(BaseModel):
     dismissed: int
+
+
+class ViewerItem(BaseModel):
+    """A user who has read a broadcast."""
+
+    user_id: str
+    first_name: str
+    last_name: str
+    role: str
+    read_at: datetime
+    is_sender: bool = False
+
+
+class SenderInfo(BaseModel):
+    """The broadcast creator."""
+
+    user_id: str
+    first_name: str
+    last_name: str
+    role: str
+
+
+class ViewerListResponse(BaseModel):
+    total: int
+    page: int
+    limit: int
+    sender: Optional[SenderInfo] = None
+    items: List[ViewerItem]
 
 
 class UnreadBroadcastCountResponse(BaseModel):

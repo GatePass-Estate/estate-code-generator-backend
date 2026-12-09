@@ -183,6 +183,7 @@ async def search(
     exclude_expired: bool | None = None,
     include_global: bool | None = None,
     exclude_dismissed_by_user_id: UUID4 | None = None,
+    search: str | None = None,
     from_date: datetime.datetime | None = None,
     to_date: datetime.datetime | None = None,
     page: int = 1,

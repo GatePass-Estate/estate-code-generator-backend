@@ -7,7 +7,7 @@ from fastapi import HTTPException
 
 from app.libs.http_handler import AsyncHttpHandler
 from app.libs.notify import fire_notify
-from gatepass_rbac import check_permission, require_owner_or_roles
+from gatepass_rbac import check_permission, is_root, require_owner_or_roles
 from app.repositories.broadcast import BroadcastRepository
 from app.repositories.estate import EstateRepository
 from app.repositories.user import UserRepository
@@ -25,6 +25,7 @@ from app.schemas.broadcast import (
     DismissAllResponse,
     UnreadBroadcastCountResponse,
     UpdateBroadcastRequest,
+    ViewerListResponse,
 )
 from app.schemas.estate import EstateType, SearchEstateRequest
 
@@ -110,9 +111,12 @@ class BroadcastService:
         Raise 404 if the broadcast is not visible to this user.
 
         A broadcast is visible when:
-        - Its estate_id matches the user's estate OR is None (global)
-        - The user's role is in the audience list
+        - The user is root (can see everything), OR
+        - Its estate_id matches the user's estate OR is None (global),
+          AND the user's role is in the audience list
         """
+        if is_root(requester_role):
+            return
         is_global = broadcast.estate_id is None
         in_estate = broadcast.estate_id == requester_estate_id
         if not (is_global or in_estate):
@@ -271,6 +275,31 @@ class BroadcastService:
         ]
         return result.model_copy(update={"items": items})
 
+    async def admin_list(
+        self,
+        *,
+        estate_id: str,
+        priority: Optional[str] = None,
+        category: Optional[str] = None,
+        audience: Optional[List[str]] = None,
+        search: Optional[str] = None,
+        page: int = 1,
+        limit: int = 20,
+    ) -> BroadcastListResponse:
+        """List all broadcasts for an estate (admin view, no audience scoping)."""
+        return await self.repo.search(
+            estate_id=estate_id,
+            priority=priority,
+            category=category,
+            audience=audience,
+            search=search,
+            status=True,
+            exclude_expired=True,
+            include_global=True,
+            page=page,
+            limit=limit,
+        )
+
     async def get(
         self,
         broadcast_id: str,
@@ -280,6 +309,20 @@ class BroadcastService:
     ) -> BroadcastItem:
         broadcast = await self.repo.get_by_id(broadcast_id)
         self._assert_visible(broadcast, requester_estate_id, requester_role)
+        return broadcast
+
+    async def admin_get(
+        self,
+        broadcast_id: str,
+        *,
+        requester_estate_id: Optional[str],
+        requester_role: str,
+    ) -> BroadcastItem:
+        """Get a broadcast by ID (admin view, no audience scoping)."""
+        broadcast = await self.repo.get_by_id(broadcast_id)
+        self._assert_estate_access(
+            broadcast, requester_estate_id, requester_role
+        )
         return broadcast
 
     async def mark_read(
@@ -332,6 +375,46 @@ class BroadcastService:
         )
         return UnreadBroadcastCountResponse(count=count)
 
+    async def get_viewers(
+        self,
+        broadcast_id: str,
+        *,
+        requester_estate_id: Optional[str],
+        requester_role: str,
+        role: Optional[str] = None,
+        search: Optional[str] = None,
+        page: int = 1,
+        limit: int = 20,
+    ) -> ViewerListResponse:
+        """Return paginated list of users who read a broadcast (admin only)."""
+        broadcast = await self.repo.get_by_id(broadcast_id)
+        self._assert_estate_access(
+            broadcast, requester_estate_id, requester_role
+        )
+        return await self.repo.get_viewers(
+            broadcast_id=broadcast_id,
+            sender_id=broadcast.sender_id,
+            role=role,
+            search=search,
+            page=page,
+            limit=limit,
+        )
+
+    def _assert_estate_access(
+        self,
+        broadcast: BroadcastItem,
+        requester_estate_id: Optional[str],
+        requester_role: str,
+    ) -> None:
+        """Raise 404 if a non-root user tries to act on a broadcast
+        outside their estate."""
+        if is_root(requester_role):
+            return
+        is_global = broadcast.estate_id is None
+        in_estate = broadcast.estate_id == requester_estate_id
+        if not (is_global or in_estate):
+            raise HTTPException(status_code=404, detail="Broadcast not found")
+
     async def update(
         self,
         broadcast_id: str,
@@ -339,8 +422,12 @@ class BroadcastService:
         *,
         requester_id: str,
         requester_role: str,
+        requester_estate_id: Optional[str],
     ) -> BroadcastUpdateResponse:
         broadcast = await self.repo.get_by_id(broadcast_id)
+        self._assert_estate_access(
+            broadcast, requester_estate_id, requester_role
+        )
         require_owner_or_roles(
             requester_id,
             broadcast.sender_id,
@@ -356,13 +443,17 @@ class BroadcastService:
         *,
         requester_id: str,
         requester_role: str,
+        requester_estate_id: Optional[str],
     ) -> BroadcastDeleteResponse:
         broadcast = await self.repo.get_by_id(broadcast_id)
+        self._assert_estate_access(
+            broadcast, requester_estate_id, requester_role
+        )
         require_owner_or_roles(
             requester_id,
             broadcast.sender_id,
             requester_role,
-            ("root",),
-            detail="Only the sender or root can delete this broadcast.",
+            ("root", "primary_admin"),
+            detail="Only the sender, primary admin, or root can delete this broadcast.",
         )
         return await self.repo.delete(broadcast_id)

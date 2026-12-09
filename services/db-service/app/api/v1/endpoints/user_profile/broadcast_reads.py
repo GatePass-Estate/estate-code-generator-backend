@@ -13,6 +13,7 @@ from app.schemas.user_profile.broadcast_reads import (
     DismissRequest,
     ListResponse,
     SearchRequest,
+    ViewerListResponse,
 )
 from app.schemas.user_profile.notifications import UnreadCountResponse
 from app.services.user_profile.broadcast_reads import (
@@ -104,6 +105,63 @@ async def unread_count(
         )
     except Exception as e:
         logger.exception("Unexpected error counting unread broadcasts")
+        raise HTTPException(
+            status_code=500, detail="Internal server error"
+        ) from e
+
+
+@router.get(
+    "/read-ids",
+    status_code=status.HTTP_200_OK,
+    description="Return broadcast IDs the user has read",
+)
+async def get_read_ids(
+    user_id: UUID4,
+    broadcast_id: List[UUID4] = Query(default=[], alias="broadcast_id"),
+    service: Service = Depends(get_service),
+) -> dict:
+    try:
+        ids = await service.get_read_ids_for_user(
+            user_id=user_id, broadcast_ids=broadcast_id
+        )
+        return {"ids": [str(i) for i in ids]}
+    except Exception as e:
+        logger.exception("Unexpected error fetching read IDs")
+        raise HTTPException(
+            status_code=500, detail="Internal server error"
+        ) from e
+
+
+@router.get(
+    "/{broadcast_id}/viewers",
+    response_model=ViewerListResponse,
+    status_code=status.HTTP_200_OK,
+    description="List users who have read a broadcast",
+)
+async def get_viewers(
+    broadcast_id: UUID4,
+    sender_id: UUID4 = Query(..., description="Broadcast sender ID"),
+    role: Optional[str] = Query(
+        default=None, description="Filter viewers by role"
+    ),
+    search: Optional[str] = Query(
+        default=None, description="Search by name or role"
+    ),
+    page: int = 1,
+    limit: int = 20,
+    service: Service = Depends(get_service),
+) -> ViewerListResponse:
+    try:
+        return await service.get_viewers(
+            broadcast_id=broadcast_id,
+            sender_id=sender_id,
+            role=role,
+            search=search,
+            page=page,
+            limit=limit,
+        )
+    except Exception as e:
+        logger.exception("Unexpected error fetching broadcast viewers")
         raise HTTPException(
             status_code=500, detail="Internal server error"
         ) from e
