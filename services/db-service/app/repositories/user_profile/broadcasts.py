@@ -414,6 +414,18 @@ class BroadcastsRepository:
                 ReadsModel.is_dismissed.is_(True),
             )
             query = query.where(TableModel.id.not_in(dismissed_subq))
+        if request.search is not None:
+            pattern = f"%{request.search.lower()}%"
+            query = query.where(
+                or_(
+                    func.lower(TableModel.title).like(pattern),
+                    func.lower(TableModel.message).like(pattern),
+                    func.lower(cast(TableModel.category, String)).like(
+                        pattern
+                    ),
+                    cast(TableModel.audience, String).ilike(pattern),
+                )
+            )
         if request.from_date is not None:
             query = query.where(TableModel.created_at >= request.from_date)
         if request.to_date is not None:

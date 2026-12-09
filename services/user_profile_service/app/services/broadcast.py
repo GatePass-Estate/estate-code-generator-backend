@@ -272,6 +272,31 @@ class BroadcastService:
         ]
         return result.model_copy(update={"items": items})
 
+    async def admin_list(
+        self,
+        *,
+        estate_id: str,
+        priority: Optional[str] = None,
+        category: Optional[str] = None,
+        audience: Optional[List[str]] = None,
+        search: Optional[str] = None,
+        page: int = 1,
+        limit: int = 20,
+    ) -> BroadcastListResponse:
+        """List all broadcasts for an estate (admin view, no audience scoping)."""
+        return await self.repo.search(
+            estate_id=estate_id,
+            priority=priority,
+            category=category,
+            audience=audience,
+            search=search,
+            status=True,
+            exclude_expired=True,
+            include_global=True,
+            page=page,
+            limit=limit,
+        )
+
     async def get(
         self,
         broadcast_id: str,

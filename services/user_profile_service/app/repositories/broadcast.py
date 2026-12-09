@@ -59,6 +59,7 @@ class BroadcastRepository:
         exclude_expired: Optional[bool] = None,
         include_global: Optional[bool] = None,
         exclude_dismissed_by_user_id: Optional[str] = None,
+        search: Optional[str] = None,
         page: int = 1,
         limit: int = 20,
     ) -> BroadcastListResponse:
@@ -81,6 +82,8 @@ class BroadcastRepository:
             params["exclude_dismissed_by_user_id"] = (
                 exclude_dismissed_by_user_id
             )
+        if search:
+            params["search"] = search
         parts = list(params.items())
         if audience:
             parts += [("audience", r) for r in audience]
