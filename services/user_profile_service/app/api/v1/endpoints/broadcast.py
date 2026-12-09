@@ -161,6 +161,29 @@ async def admin_list_broadcasts(
         raise HTTPException(status_code=500, detail="Internal server error")
 
 
+@router.get("/admin/{broadcast_id}", response_model=BroadcastItem)
+async def admin_get_broadcast(
+    broadcast_id: str,
+    current_user: dict = Depends(get_current_user),
+    service: BroadcastService = Depends(_get_service),
+):
+    """Get a single broadcast by ID (admin only, no audience scoping)."""
+    require_admin(
+        current_user["role"],
+        detail="Only admins can access this endpoint.",
+    )
+    try:
+        return await service.admin_get(
+            broadcast_id,
+            requester_estate_id=str(current_user.get("estate_id") or ""),
+        )
+    except HTTPException:
+        raise
+    except Exception:
+        logger.exception("Unexpected error fetching broadcast (admin)")
+        raise HTTPException(status_code=500, detail="Internal server error")
+
+
 @router.get("/{broadcast_id}", response_model=BroadcastItem)
 async def get_broadcast(
     broadcast_id: str,

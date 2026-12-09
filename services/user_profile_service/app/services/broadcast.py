@@ -308,6 +308,20 @@ class BroadcastService:
         self._assert_visible(broadcast, requester_estate_id, requester_role)
         return broadcast
 
+    async def admin_get(
+        self,
+        broadcast_id: str,
+        *,
+        requester_estate_id: Optional[str],
+    ) -> BroadcastItem:
+        """Get a broadcast by ID (admin view, no audience scoping)."""
+        broadcast = await self.repo.get_by_id(broadcast_id)
+        is_global = broadcast.estate_id is None
+        in_estate = broadcast.estate_id == requester_estate_id
+        if not (is_global or in_estate):
+            raise HTTPException(status_code=404, detail="Broadcast not found")
+        return broadcast
+
     async def mark_read(
         self,
         broadcast_id: str,
@@ -411,7 +425,7 @@ class BroadcastService:
             requester_id,
             broadcast.sender_id,
             requester_role,
-            ("root",),
-            detail="Only the sender or root can delete this broadcast.",
+            ("root", "primary_admin"),
+            detail="Only the sender, primary admin, or root can delete this broadcast.",
         )
         return await self.repo.delete(broadcast_id)
