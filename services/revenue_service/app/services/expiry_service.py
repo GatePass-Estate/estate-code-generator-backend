@@ -24,10 +24,20 @@ class ExpiryService:
         self._paystack = paystack
 
     async def run(self) -> dict:
+        # Build feature-id → display-name lookup once for all passes.
+        catalog = await self.repo.get_ai_feature_map()
+        self._feature_names: dict[str, str] = {
+            str(v["id"]): v.get("name") or k for k, v in catalog.items()
+        }
         n_subs = await self._expire_subscriptions()
         n_grants = await self._expire_ai_grants()
         await self._pre_expiry_warnings()
         return {"expired_subscriptions": n_subs, "expired_ai_grants": n_grants}
+
+    def _feature_name(self, grant: dict) -> str:
+        """Resolve human-readable feature name from a grant dict."""
+        fid = str(grant.get("ai_feature_id") or "")
+        return self._feature_names.get(fid, "AI feature")
 
     async def _expire_subscriptions(self) -> int:
         now = datetime.now(tz=timezone.utc)
@@ -212,6 +222,8 @@ class ExpiryService:
         now_iso = now.isoformat()
         # Pass A — active and past_due grants whose expires_at < now.
         # Both statuses get the grace window so Paystack can retry charges.
+        # Only standalone grants — tier-included grants are managed by
+        # subscription expiry via sync_tier_ai_grants().
         grace_eligible: list[dict] = []
         for status in ("active", "past_due"):
             grace_eligible.extend(
@@ -219,6 +231,7 @@ class ExpiryService:
                     status=status,
                     is_free=False,
                     expires_at_before=now_iso,
+                    source="standalone_purchase",
                 )
             )
         in_grace: list[dict] = []
@@ -231,7 +244,7 @@ class ExpiryService:
                 past_grace.append(grant)
 
         for grant in in_grace:
-            await _notify_ai_grant_grace(grant)
+            await _notify_ai_grant_grace(grant, self._feature_name(grant))
 
         count = 0
         for grant in past_grace:
@@ -250,7 +263,7 @@ class ExpiryService:
                 str(grant["id"]),
                 {"status": "expired", "is_installed": False},
             )
-            await _notify_ai_grant_expired(grant)
+            await _notify_ai_grant_expired(grant, self._feature_name(grant))
             count += 1
 
         # Pass B — stale cleanup: cancelled grants past their expires_at.
@@ -339,9 +352,11 @@ class ExpiryService:
             )
 
         # Standalone AI grants approaching expires_at
+        # Tier-included grants are covered by the subscription warning above.
         grants = await self.repo.search_ai_grants_pre_expiry(
             expires_at_before=warning_cutoff_iso,
             expires_at_after=now_iso,
+            source="standalone_purchase",
         )
         for grant in grants:
             auto_renew = bool(grant.get("auto_renew"))
@@ -350,16 +365,17 @@ class ExpiryService:
                 expires_at.strftime("%d %b %Y") if expires_at else "soon"
             )
             estate_id = str(grant["estate_id"])
+            fname = self._feature_name(grant)
             if auto_renew:
-                title = "AI feature renewing soon"
+                title = f"{fname} renewing soon"
                 body = (
-                    f"Your AI feature subscription will automatically "
+                    f"Your {fname} subscription will automatically "
                     f"renew on {expires_str}. No action needed."
                 )
             else:
-                title = "AI feature expiring soon"
+                title = f"{fname} expiring soon"
                 body = (
-                    f"Your access to this AI feature expires on "
+                    f"Your access to {fname} expires on "
                     f"{expires_str}. Renew before this date to keep the "
                     f"feature active for your estate."
                 )
@@ -424,16 +440,16 @@ async def _notify_grace_warning(estate_id: str) -> None:
     )
 
 
-async def _notify_ai_grant_grace(grant: dict) -> None:
+async def _notify_ai_grant_grace(grant: dict, feature_name: str) -> None:
     """Push + in-app to primary_admin: AI grant in grace period."""
     estate_id = str(grant["estate_id"])
     await fire_notify(
         {
             "type": "AI_GRANT_GRACE_PERIOD",
-            "title": "AI feature payment overdue",
+            "title": f"{feature_name} payment overdue",
             "body": (
-                "Your AI feature payment is overdue. Please renew "
-                "within the grace period to avoid losing access."
+                f"Your {feature_name} payment is overdue. Please "
+                f"renew within the grace period to avoid losing access."
             ),
             "fan_out": {
                 "estate_id": estate_id,
@@ -445,10 +461,10 @@ async def _notify_ai_grant_grace(grant: dict) -> None:
     await fire_notify(
         {
             "type": "AI_GRANT_GRACE_PERIOD_ADMIN",
-            "title": "AI feature payment overdue",
+            "title": f"{feature_name} payment overdue",
             "body": (
-                "Your estate's AI feature payment is overdue. "
-                "Contact your primary admin to renew."
+                f"Your estate's {feature_name} payment is overdue. "
+                f"Contact your primary admin to renew."
             ),
             "fan_out": {"estate_id": estate_id, "roles": ["admin"]},
             "metadata": {"estate_id": estate_id},
@@ -456,16 +472,16 @@ async def _notify_ai_grant_grace(grant: dict) -> None:
     )
 
 
-async def _notify_ai_grant_expired(grant: dict) -> None:
+async def _notify_ai_grant_expired(grant: dict, feature_name: str) -> None:
     """Email + in-app to primary_admin: AI grant expired."""
     estate_id = str(grant["estate_id"])
     await fire_notify(
         {
             "type": "AI_GRANT_EXPIRED",
-            "title": "AI feature access expired",
+            "title": f"{feature_name} access expired",
             "body": (
-                "Your AI feature access has expired. Renew now to "
-                "restore the feature for your estate."
+                f"Your {feature_name} access has expired. Renew now "
+                f"to restore the feature for your estate."
             ),
             "fan_out": {
                 "estate_id": estate_id,

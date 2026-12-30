@@ -26,6 +26,7 @@ from app.schemas.auth import (
 from gatepass_auth import auth_token_from_request  # noqa: F401
 from gatepass_auth import get_current_user  # noqa: F401
 from gatepass_auth import get_current_user_unverified  # noqa: F401
+from gatepass_entitlement import fetch_seat_limit
 
 SECRET_KEY = settings.SECRET_KEY
 ALGORITHM = "HS256"
@@ -105,6 +106,28 @@ class AuthService:
         self.session_repo = session_repo
         self.totp_recovery_repo = totp_recovery_repo
         self.trusted_device_repo = trusted_device_repo
+
+    # ------------------------------------------------------------------
+    # Seat-lock guard
+    # ------------------------------------------------------------------
+
+    async def _assert_not_seat_locked(
+        self, estate_id: str | None, role: str
+    ) -> None:
+        """Block non-primary-admin login when estate is over seat cap."""
+        if not estate_id or role == "primary_admin" or role == "root":
+            return
+        result = await fetch_seat_limit(
+            settings.REVENUE_SERVICE_URL, estate_id=estate_id
+        )
+        if result and result.get("locked"):
+            raise HTTPException(
+                status_code=403,
+                detail=(
+                    "Your estate is over its seat capacity. "
+                    "Contact your primary admin to resolve this."
+                ),
+            )
 
     # ------------------------------------------------------------------
     # Token helpers
@@ -210,6 +233,8 @@ class AuthService:
                     status_code=403,
                     detail="This estate has been deactivated.",
                 )
+
+        await self._assert_not_seat_locked(estate_id, user.get("role", ""))
 
         # Check device trust (replaces IP familiarity)
         trusted_device = await self._check_device_trust(
@@ -357,6 +382,11 @@ class AuthService:
         if not await self.user_service.verify_totp_code(str(user_id), code):
             raise HTTPException(status_code=401, detail="Invalid TOTP code.")
 
+        await self._assert_not_seat_locked(
+            str(user.estate_id) if user.estate_id else None,
+            user.role or "",
+        )
+
         now = datetime.now(timezone.utc)
         await self.user_service.repository.client.async_patch(
             f"{self.user_service.repository.users_endpoint}/{user_id}",
@@ -418,6 +448,10 @@ class AuthService:
 
         user_dict = await self.user_service.recover_with_code(
             two_fa_token, recovery_code, self.totp_recovery_repo
+        )
+
+        await self._assert_not_seat_locked(
+            user_dict.get("estate_id"), user_dict.get("role", "")
         )
 
         now = datetime.now(timezone.utc)
@@ -633,6 +667,10 @@ class AuthService:
             ),
         }
 
+        await self._assert_not_seat_locked(
+            user_dict["estate_id"], user_dict["role"]
+        )
+
         access_token, refresh_token = await self._issue_token_pair(
             user_dict, session_id
         )
@@ -762,6 +800,8 @@ class AuthService:
                 status_code=401,
                 detail="Biometric token does not match this estate.",
             )
+
+        await self._assert_not_seat_locked(estate_id, user.role or "")
 
         if user.totp_enabled:
             force_reauth_cutoff = now - timedelta(
