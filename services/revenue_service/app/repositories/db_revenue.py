@@ -382,18 +382,23 @@ class DbRevenueRepository:
         return results
 
     async def search_ai_grants(
-        self, *, status: str, is_free: bool, expires_at_before: str
+        self,
+        *,
+        status: str,
+        is_free: bool,
+        expires_at_before: str,
+        source: str | None = None,
     ) -> list[dict]:
         """Fetch AI grants with status, is_free flag,
         and expires_at before cutoff."""
-        return await self._paginate_all(
-            self.estate_ai_feature,
-            {
-                "status": status,
-                "is_free": is_free,
-                "expires_at_before": expires_at_before,
-            },
-        )
+        params: dict = {
+            "status": status,
+            "is_free": is_free,
+            "expires_at_before": expires_at_before,
+        }
+        if source is not None:
+            params["source"] = source
+        return await self._paginate_all(self.estate_ai_feature, params)
 
     async def get_estate_active_user_count(self, estate_id: str) -> int:
         """Return count of all registered (non-deleted) users for an estate."""
@@ -464,20 +469,24 @@ class DbRevenueRepository:
         return results
 
     async def search_ai_grants_pre_expiry(
-        self, *, expires_at_before: str, expires_at_after: str
+        self,
+        *,
+        expires_at_before: str,
+        expires_at_after: str,
+        source: str | None = None,
     ) -> list[dict]:
         """Fetch active non-free AI grants whose expires_at falls within
         the pre-expiry warning window and have not yet been notified."""
-        return await self._paginate_all(
-            self.estate_ai_feature,
-            {
-                "status": "active",
-                "is_free": False,
-                "expires_at_before": expires_at_before,
-                "expires_at_after": expires_at_after,
-                "pre_expiry_notified": False,
-            },
-        )
+        params: dict = {
+            "status": "active",
+            "is_free": False,
+            "expires_at_before": expires_at_before,
+            "expires_at_after": expires_at_after,
+            "pre_expiry_notified": False,
+        }
+        if source is not None:
+            params["source"] = source
+        return await self._paginate_all(self.estate_ai_feature, params)
 
     async def search_stale_ai_grants(
         self, *, expires_at_before: str
